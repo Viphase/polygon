@@ -21,6 +21,16 @@ builder.Services.AddRazorComponents()
 
 var app = builder.Build();
 
+
+// Добавляем тестовые данные при запуске в режиме разработки
+if (app.Environment.IsDevelopment())
+{
+    var dbFactory = app.Services
+        .GetRequiredService<IDbContextFactory<AppDbContext>>();
+
+    await DbSeeder.SeedAsync(dbFactory);
+}   
+
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
 {
