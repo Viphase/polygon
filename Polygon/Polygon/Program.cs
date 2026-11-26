@@ -1,0 +1,40 @@
+using Polygon.Data;
+using Microsoft.EntityFrameworkCore;
+using Polygon.Components;
+
+var builder = WebApplication.CreateBuilder(args);
+
+// Подключение основной базы Polygon.
+var connectionString = builder.Configuration
+    .GetConnectionString("PolygonMain")
+    ?? throw new InvalidOperationException(
+        "Не задана строка подключения PolygonMain.");
+
+// Фабрика контекстов для Blazor Interactive Server.
+builder.Services.AddDbContextFactory<AppDbContext>(options =>
+    options.UseNpgsql(connectionString)
+           .UseSnakeCaseNamingConvention());
+
+// Add services to the container.
+builder.Services.AddRazorComponents()
+    .AddInteractiveServerComponents();
+
+var app = builder.Build();
+
+// Configure the HTTP request pipeline.
+if (!app.Environment.IsDevelopment())
+{
+    app.UseExceptionHandler("/Error", createScopeForErrors: true);
+    // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
+    app.UseHsts();
+}
+app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
+app.UseHttpsRedirection();
+
+app.UseAntiforgery();
+
+app.MapStaticAssets();
+app.MapRazorComponents<App>()
+    .AddInteractiveServerRenderMode();
+
+app.Run();

@@ -1,0 +1,40 @@
+
+# ==============================
+# Polygon - Git Ignore
+# ==============================
+
+# Visual Studio
+.vs/
+*.user
+*.suo
+*.rsuser
+*.sln.docstates
+
+# VS Code
+.vscode/
+
+# JetBrains Rider
+.idea/
+
+# .NET build outputs
+**/bin/
+**/obj/
+**/TestResults/
+
+# Local application configuration
+**/appsettings.Development.json
+**/appsettings.Local.json
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Local secrets
+**/secrets.json
+
+# Temporary files
+*.tmp
+*.log
+*.bak
+*~
