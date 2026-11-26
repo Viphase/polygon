@@ -1,0 +1,171 @@
+﻿@page "/statistics"
+@using Microsoft.EntityFrameworkCore
+@using Polygon.Data
+@inject IDbContextFactory<AppDbContext> DbFactory
+@inject ILogger<Statistics> Logger
+
+<PageTitle>Статистика Polygon</PageTitle>
+
+<h1>Статистика Polygon</h1>
+<p>Данные из PostgreSQL, полученные через LINQ.</p>
+
+@if (isLoading)
+{
+    <p>Загрузка данных...</p>
+}
+else if (errorMessage is not null)
+{
+    <div class="alert alert-danger">
+        @errorMessage
+    </div>
+}
+else
+{
+    <h3>1. Проекты и владельцы</h3>
+
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Проект</th>
+                <th>Владелец</th>
+                <th>Стадия</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var item in projectOwners)
+            {
+                <tr>
+                    <td>@item.Title</td>
+                    <td>@item.OwnerName</td>
+                    <td>@item.Stage</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+
+    <h3>2. Количество задач по проектам</h3>
+
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Проект</th>
+                <th>Количество задач</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var item in taskCounts)
+            {
+                <tr>
+                    <td>@item.Title</td>
+                    <td>@item.TaskCount</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+
+    <h3>3. Просроченные задачи</h3>
+
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Задача</th>
+                <th>Проект</th>
+                <th>Дедлайн (UTC)</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var item in overdueTasks)
+            {
+                <tr>
+                    <td>@item.Title</td>
+                    <td>@item.ProjectTitle</td>
+                    <td>@item.DueAt.ToString("dd.MM.yyyy HH:mm")</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private bool isLoading = true;
+    private string? errorMessage;
+
+    private List<ProjectOwnerRow> projectOwners = [];
+    private List<TaskCountRow> taskCounts = [];
+    private List<OverdueTaskRow> overdueTasks = [];
+
+    private sealed record ProjectOwnerRow(
+        string Title,
+        string OwnerName,
+        ProjectStage Stage);
+
+    private sealed record TaskCountRow(
+        string Title,
+        int TaskCount);
+
+    private sealed record OverdueTaskRow(
+        string Title,
+        string ProjectTitle,
+        DateTime DueAt);
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            await using var db =
+                await DbFactory.CreateDbContextAsync();
+
+            // Запрос 1: проекты и владельцы
+            var query1 = db.Projects
+                .AsNoTracking()
+                .TagWith("Polygon statistics: query 1")
+                .OrderBy(p => p.Title)
+                .Select(p => new ProjectOwnerRow(
+                    p.Title,
+                    p.Owner.DisplayName,
+                    p.Stage));
+
+            projectOwners = await query1.ToListAsync();
+
+            // Запрос 2: количество задач
+            var query2 = db.Projects
+                .AsNoTracking()
+                .TagWith("Polygon statistics: query 2")
+                .OrderBy(p => p.Title)
+                .Select(p => new TaskCountRow(
+                    p.Title,
+                    p.Tasks.Count));
+
+            taskCounts = await query2.ToListAsync();
+
+            // Запрос 3: просроченные задачи
+            var now = DateTime.UtcNow;
+
+            var query3 = db.Tasks
+                .AsNoTracking()
+                .TagWith("Polygon statistics: query 3")
+                .Where(t =>
+                    t.CompletedAt == null &&
+                    t.SubmittedAt == null &&
+                    t.DueAt < now)
+                .OrderBy(t => t.DueAt)
+                .Select(t => new OverdueTaskRow(
+                    t.Title,
+                    t.Project.Title,
+                    t.DueAt));
+
+            overdueTasks = await query3.ToListAsync();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(
+                ex, "Failed to load Polygon statistics");
+
+            errorMessage = "Не удалось загрузить статистику.";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+}

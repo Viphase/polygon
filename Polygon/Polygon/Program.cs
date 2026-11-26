@@ -4,6 +4,14 @@ using Polygon.Components;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Логируем SQL-запросы только при разработке.
+if (builder.Environment.IsDevelopment())
+{
+    builder.Logging.AddFilter(
+        "Microsoft.EntityFrameworkCore.Database.Command",
+        LogLevel.Information);
+}
+
 // Подключение основной базы Polygon.
 var connectionString = builder.Configuration
     .GetConnectionString("PolygonMain")
