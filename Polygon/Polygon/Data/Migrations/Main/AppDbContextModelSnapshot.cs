@@ -22,6 +22,142 @@ namespace Polygon.Data.Migrations.Main
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Polygon.Data.CosmeticItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AssetKey")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("asset_key");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<int>("PricePoints")
+                        .HasColumnType("integer")
+                        .HasColumnName("price_points");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("type");
+
+                    b.HasKey("Id")
+                        .HasName("pk_cosmetic_items");
+
+                    b.ToTable("cosmetic_items", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_cosmetic_items_price", "price_points > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Polygon.Data.Feedback", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AuthorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("author_id");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("body");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<bool>("IsHidden")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_hidden");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_feedback");
+
+                    b.HasIndex("AuthorId")
+                        .HasDatabaseName("ix_feedback_author_id");
+
+                    b.HasIndex("ProjectId", "CreatedAt")
+                        .HasDatabaseName("ix_feedback_project_id_created_at");
+
+                    b.ToTable("feedback", (string)null);
+                });
+
+            modelBuilder.Entity("Polygon.Data.PointEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<int>("Delta")
+                        .HasColumnType("integer")
+                        .HasColumnName("delta");
+
+                    b.Property<string>("EventType")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("event_type");
+
+                    b.Property<Guid?>("ItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("item_id");
+
+                    b.Property<Guid>("ProfileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("profile_id");
+
+                    b.Property<Guid?>("TaskId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("task_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_point_events");
+
+                    b.HasIndex("ItemId")
+                        .HasDatabaseName("ix_point_events_item_id");
+
+                    b.HasIndex("TaskId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_point_events_task_id");
+
+                    b.HasIndex("ProfileId", "CreatedAt")
+                        .HasDatabaseName("ix_point_events_profile_id_created_at");
+
+                    b.ToTable("point_events", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_point_events_type", "(event_type = 'TaskReward' AND delta > 0 AND task_id IS NOT NULL AND item_id IS NULL) OR (event_type = 'CosmeticPurchase' AND delta < 0 AND task_id IS NULL AND item_id IS NOT NULL)");
+                        });
+                });
+
             modelBuilder.Entity("Polygon.Data.Profile", b =>
                 {
                     b.Property<Guid>("Id")
@@ -44,6 +180,35 @@ namespace Polygon.Data.Migrations.Main
                         .HasName("pk_profiles");
 
                     b.ToTable("profiles", (string)null);
+                });
+
+            modelBuilder.Entity("Polygon.Data.ProfileCosmetic", b =>
+                {
+                    b.Property<Guid>("ProfileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("profile_id");
+
+                    b.Property<Guid>("ItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("item_id");
+
+                    b.Property<bool>("IsEquipped")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_equipped");
+
+                    b.Property<DateTime>("PurchasedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("purchased_at");
+
+                    b.HasKey("ProfileId", "ItemId")
+                        .HasName("pk_profile_cosmetics");
+
+                    b.HasIndex("ItemId")
+                        .HasDatabaseName("ix_profile_cosmetics_item_id");
+
+                    b.ToTable("profile_cosmetics", (string)null);
                 });
 
             modelBuilder.Entity("Polygon.Data.Project", b =>
@@ -138,6 +303,25 @@ namespace Polygon.Data.Migrations.Main
                     b.ToTable("project_members", (string)null);
                 });
 
+            modelBuilder.Entity("Polygon.Data.ProjectRecruitmentTag", b =>
+                {
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<Guid>("TagId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tag_id");
+
+                    b.HasKey("ProjectId", "TagId")
+                        .HasName("pk_project_recruitment_tags");
+
+                    b.HasIndex("TagId")
+                        .HasDatabaseName("ix_project_recruitment_tags_tag_id");
+
+                    b.ToTable("project_recruitment_tags", (string)null);
+                });
+
             modelBuilder.Entity("Polygon.Data.ProjectTask", b =>
                 {
                     b.Property<Guid>("Id")
@@ -197,6 +381,208 @@ namespace Polygon.Data.Migrations.Main
                         });
                 });
 
+            modelBuilder.Entity("Polygon.Data.RecruitmentTag", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("label");
+
+                    b.HasKey("Id")
+                        .HasName("pk_recruitment_tags");
+
+                    b.HasIndex("Label")
+                        .IsUnique()
+                        .HasDatabaseName("ix_recruitment_tags_label");
+
+                    b.ToTable("recruitment_tags", (string)null);
+                });
+
+            modelBuilder.Entity("Polygon.Data.Reminder", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("RecipientId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("recipient_id");
+
+                    b.Property<DateTime>("ScheduledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("scheduled_at");
+
+                    b.Property<DateTime?>("SentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("sent_at");
+
+                    b.Property<Guid>("TaskId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("task_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_reminders");
+
+                    b.HasIndex("RecipientId")
+                        .HasDatabaseName("ix_reminders_recipient_id");
+
+                    b.HasIndex("ScheduledAt")
+                        .HasDatabaseName("ix_reminders_scheduled_at")
+                        .HasFilter("sent_at IS NULL");
+
+                    b.HasIndex("TaskId")
+                        .HasDatabaseName("ix_reminders_task_id");
+
+                    b.ToTable("reminders", (string)null);
+                });
+
+            modelBuilder.Entity("Polygon.Data.Report", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("FeedbackId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("feedback_id");
+
+                    b.Property<Guid?>("ModeratorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("moderator_id");
+
+                    b.Property<Guid?>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("reason");
+
+                    b.Property<Guid>("ReporterId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reporter_id");
+
+                    b.Property<string>("Resolution")
+                        .HasColumnType("text")
+                        .HasColumnName("resolution");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reviewed_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id")
+                        .HasName("pk_reports");
+
+                    b.HasIndex("FeedbackId")
+                        .HasDatabaseName("ix_reports_feedback_id");
+
+                    b.HasIndex("ModeratorId")
+                        .HasDatabaseName("ix_reports_moderator_id");
+
+                    b.HasIndex("ProjectId")
+                        .HasDatabaseName("ix_reports_project_id");
+
+                    b.HasIndex("ReporterId")
+                        .HasDatabaseName("ix_reports_reporter_id");
+
+                    b.HasIndex("Status", "CreatedAt")
+                        .HasDatabaseName("ix_reports_status_created_at");
+
+                    b.ToTable("reports", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_reports_target", "(project_id IS NOT NULL AND feedback_id IS NULL) OR (project_id IS NULL AND feedback_id IS NOT NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("Polygon.Data.Feedback", b =>
+                {
+                    b.HasOne("Polygon.Data.Profile", "Author")
+                        .WithMany()
+                        .HasForeignKey("AuthorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_feedback_profiles_author_id");
+
+                    b.HasOne("Polygon.Data.Project", "Project")
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_feedback_projects_project_id");
+
+                    b.Navigation("Author");
+
+                    b.Navigation("Project");
+                });
+
+            modelBuilder.Entity("Polygon.Data.PointEvent", b =>
+                {
+                    b.HasOne("Polygon.Data.CosmeticItem", "Item")
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_point_events_cosmetic_items_item_id");
+
+                    b.HasOne("Polygon.Data.Profile", "Profile")
+                        .WithMany()
+                        .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_point_events_profiles_profile_id");
+
+                    b.HasOne("Polygon.Data.ProjectTask", "Task")
+                        .WithMany()
+                        .HasForeignKey("TaskId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_point_events_tasks_task_id");
+
+                    b.Navigation("Item");
+
+                    b.Navigation("Profile");
+
+                    b.Navigation("Task");
+                });
+
+            modelBuilder.Entity("Polygon.Data.ProfileCosmetic", b =>
+                {
+                    b.HasOne("Polygon.Data.CosmeticItem", "Item")
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_profile_cosmetics_cosmetic_items_item_id");
+
+                    b.HasOne("Polygon.Data.Profile", "Profile")
+                        .WithMany()
+                        .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_profile_cosmetics_profiles_profile_id");
+
+                    b.Navigation("Item");
+
+                    b.Navigation("Profile");
+                });
+
             modelBuilder.Entity("Polygon.Data.Project", b =>
                 {
                     b.HasOne("Polygon.Data.Profile", "Owner")
@@ -230,6 +616,27 @@ namespace Polygon.Data.Migrations.Main
                     b.Navigation("Project");
                 });
 
+            modelBuilder.Entity("Polygon.Data.ProjectRecruitmentTag", b =>
+                {
+                    b.HasOne("Polygon.Data.Project", "Project")
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_project_recruitment_tags_projects_project_id");
+
+                    b.HasOne("Polygon.Data.RecruitmentTag", "Tag")
+                        .WithMany()
+                        .HasForeignKey("TagId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_project_recruitment_tags_recruitment_tags_tag_id");
+
+                    b.Navigation("Project");
+
+                    b.Navigation("Tag");
+                });
+
             modelBuilder.Entity("Polygon.Data.ProjectTask", b =>
                 {
                     b.HasOne("Polygon.Data.Profile", "Assignee")
@@ -256,6 +663,63 @@ namespace Polygon.Data.Migrations.Main
                     b.Navigation("AssigneeMembership");
 
                     b.Navigation("Project");
+                });
+
+            modelBuilder.Entity("Polygon.Data.Reminder", b =>
+                {
+                    b.HasOne("Polygon.Data.Profile", "Recipient")
+                        .WithMany()
+                        .HasForeignKey("RecipientId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_reminders_profiles_recipient_id");
+
+                    b.HasOne("Polygon.Data.ProjectTask", "Task")
+                        .WithMany()
+                        .HasForeignKey("TaskId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_reminders_tasks_task_id");
+
+                    b.Navigation("Recipient");
+
+                    b.Navigation("Task");
+                });
+
+            modelBuilder.Entity("Polygon.Data.Report", b =>
+                {
+                    b.HasOne("Polygon.Data.Feedback", "Feedback")
+                        .WithMany()
+                        .HasForeignKey("FeedbackId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_reports_feedbacks_feedback_id");
+
+                    b.HasOne("Polygon.Data.Profile", "Moderator")
+                        .WithMany()
+                        .HasForeignKey("ModeratorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_reports_profiles_moderator_id");
+
+                    b.HasOne("Polygon.Data.Project", "Project")
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_reports_projects_project_id");
+
+                    b.HasOne("Polygon.Data.Profile", "Reporter")
+                        .WithMany()
+                        .HasForeignKey("ReporterId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_reports_profiles_reporter_id");
+
+                    b.Navigation("Feedback");
+
+                    b.Navigation("Moderator");
+
+                    b.Navigation("Project");
+
+                    b.Navigation("Reporter");
                 });
 
             modelBuilder.Entity("Polygon.Data.Profile", b =>

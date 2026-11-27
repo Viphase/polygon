@@ -110,3 +110,161 @@ public class ProjectTask
     public DateTime? SubmittedAt { get; set; }
     public DateTime? CompletedAt { get; set; }
 }
+
+// Теги поиска помощников.
+public class RecruitmentTag
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+
+    [Required, MaxLength(50)]
+    public string Label { get; set; } = "";
+}
+
+// Связь проектов и тегов.
+public class ProjectRecruitmentTag
+{
+    public Guid ProjectId { get; set; }
+    public Project Project { get; set; } = null!;
+
+    public Guid TagId { get; set; }
+    public RecruitmentTag Tag { get; set; } = null!;
+}
+
+// Комментарии к проектам.
+public class Feedback
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+
+    public Guid ProjectId { get; set; }
+    public Project Project { get; set; } = null!;
+
+    public Guid AuthorId { get; set; }
+    public Profile Author { get; set; } = null!;
+
+    [Required]
+    public string Body { get; set; } = "";
+
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime? UpdatedAt { get; set; }
+
+    public bool IsHidden { get; set; }
+}
+
+// Напоминания по дедлайнам задач.
+public class Reminder
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+
+    public Guid TaskId { get; set; }
+    public ProjectTask Task { get; set; } = null!;
+
+    public Guid RecipientId { get; set; }
+    public Profile Recipient { get; set; } = null!;
+
+    public DateTime ScheduledAt { get; set; }
+    public DateTime? SentAt { get; set; }
+}
+
+// Виды операций с баллами.
+public enum PointEventType
+{
+    TaskReward,
+    CosmeticPurchase
+}
+
+// История начислений и списаний баллов.
+public class PointEvent
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+
+    public Guid ProfileId { get; set; }
+    public Profile Profile { get; set; } = null!;
+
+    public Guid? TaskId { get; set; }
+    public ProjectTask? Task { get; set; }
+
+    public Guid? ItemId { get; set; }
+    public CosmeticItem? Item { get; set; }
+
+    public PointEventType EventType { get; set; }
+
+    public int Delta { get; set; }
+
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
+
+// Виды предметов оформления.
+public enum CosmeticType
+{
+    AvatarFrame,
+    NameColor,
+    ProjectTheme,
+    Badge
+}
+
+// Предметы в магазине.
+public class CosmeticItem
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+
+    [Required, MaxLength(100)]
+    public string Name { get; set; } = "";
+
+    public int PricePoints { get; set; }
+
+    public CosmeticType Type { get; set; }
+
+    [Required, MaxLength(200)]
+    public string AssetKey { get; set; } = "";
+}
+
+// Купленные пользователями предметы.
+public class ProfileCosmetic
+{
+    public Guid ProfileId { get; set; }
+    public Profile Profile { get; set; } = null!;
+
+    public Guid ItemId { get; set; }
+    public CosmeticItem Item { get; set; } = null!;
+
+    public bool IsEquipped { get; set; }
+
+    public DateTime PurchasedAt { get; set; } = DateTime.UtcNow;
+}
+
+// Состояния жалобы.
+public enum ReportStatus
+{
+    Pending,
+    InReview,
+    Resolved,
+    Rejected
+}
+
+// Жалобы на проекты и комментарии.
+public class Report
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+
+    public Guid ReporterId { get; set; }
+    public Profile Reporter { get; set; } = null!;
+
+    public Guid? ProjectId { get; set; }
+    public Project? Project { get; set; }
+
+    public Guid? FeedbackId { get; set; }
+    public Feedback? Feedback { get; set; }
+
+    public Guid? ModeratorId { get; set; }
+    public Profile? Moderator { get; set; }
+
+    [Required]
+    public string Reason { get; set; } = "";
+
+    public ReportStatus Status { get; set; } = ReportStatus.Pending;
+
+    public string? Resolution { get; set; }
+
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime? ReviewedAt { get; set; }
+}

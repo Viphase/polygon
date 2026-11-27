@@ -17,6 +17,31 @@ public class AppDbContext(
 
     public DbSet<ProjectTask> Tasks => Set<ProjectTask>();
 
+    public DbSet<RecruitmentTag> RecruitmentTags
+        => Set<RecruitmentTag>();
+
+    public DbSet<ProjectRecruitmentTag> ProjectRecruitmentTags
+        => Set<ProjectRecruitmentTag>();
+
+    public DbSet<Feedback> Feedbacks
+        => Set<Feedback>();
+
+    public DbSet<Reminder> Reminders
+        => Set<Reminder>();
+
+    public DbSet<PointEvent> PointEvents
+        => Set<PointEvent>();
+
+    public DbSet<CosmeticItem> CosmeticItems
+        => Set<CosmeticItem>();
+
+    public DbSet<ProfileCosmetic> ProfileCosmetics
+        => Set<ProfileCosmetic>();
+
+    public DbSet<Report> Reports
+        => Set<Report>();
+
+
     protected override void OnModelCreating(
         ModelBuilder modelBuilder)
     {
@@ -123,5 +148,225 @@ public class AppDbContext(
                     "ck_tasks_due_at",
                     "due_at >= created_at"));
         });
+
+        // 5. recruitment_tags
+        modelBuilder.Entity<RecruitmentTag>(entity =>
+        {
+            entity.ToTable("recruitment_tags");
+
+            entity.HasKey(x => x.Id);
+
+            entity.Property(x => x.Label)
+                .IsRequired()
+                .HasMaxLength(50);
+
+            entity.HasIndex(x => x.Label).IsUnique();
+        });
+
+        // 6. project_recruitment_tags
+        modelBuilder.Entity<ProjectRecruitmentTag>(entity =>
+        {
+            entity.ToTable("project_recruitment_tags");
+
+            entity.HasKey(x => new
+            {
+                x.ProjectId,
+                x.TagId
+            });
+
+            entity.HasOne(x => x.Project)
+                .WithMany()
+                .HasForeignKey(x => x.ProjectId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(x => x.Tag)
+                .WithMany()
+                .HasForeignKey(x => x.TagId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasIndex(x => x.TagId);
+        });
+
+        // 7. feedback
+        modelBuilder.Entity<Feedback>(entity =>
+        {
+            entity.ToTable("feedback");
+
+            entity.HasKey(x => x.Id);
+
+            entity.HasOne(x => x.Project)
+                .WithMany()
+                .HasForeignKey(x => x.ProjectId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(x => x.Author)
+                .WithMany()
+                .HasForeignKey(x => x.AuthorId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.Property(x => x.IsHidden)
+                .HasDefaultValue(false);
+
+            entity.HasIndex(x => new
+            {
+                x.ProjectId,
+                x.CreatedAt
+            });
+        });
+
+        // 8. reminders
+        modelBuilder.Entity<Reminder>(entity =>
+        {
+            entity.ToTable("reminders");
+
+            entity.HasKey(x => x.Id);
+
+            entity.HasOne(x => x.Task)
+                .WithMany()
+                .HasForeignKey(x => x.TaskId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(x => x.Recipient)
+                .WithMany()
+                .HasForeignKey(x => x.RecipientId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasIndex(x => x.ScheduledAt)
+                .HasFilter("sent_at IS NULL");
+        });
+
+        // 9. point_events
+        modelBuilder.Entity<PointEvent>(entity =>
+        {
+            entity.ToTable("point_events", table =>
+                table.HasCheckConstraint(
+                    "ck_point_events_type",
+                    "(event_type = 'TaskReward' " +
+                    "AND delta > 0 " +
+                    "AND task_id IS NOT NULL " +
+                    "AND item_id IS NULL) OR " +
+                    "(event_type = 'CosmeticPurchase' " +
+                    "AND delta < 0 " +
+                    "AND task_id IS NULL " +
+                    "AND item_id IS NOT NULL)"
+                ));
+
+            entity.HasKey(x => x.Id);
+
+            entity.Property(x => x.EventType)
+                .HasConversion<string>()
+                .HasMaxLength(30);
+
+            entity.HasOne(x => x.Profile)
+                .WithMany()
+                .HasForeignKey(x => x.ProfileId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(x => x.Task)
+                .WithMany()
+                .HasForeignKey(x => x.TaskId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(x => x.Item)
+                .WithMany()
+                .HasForeignKey(x => x.ItemId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // Одна награда за одну задачу.
+            entity.HasIndex(x => x.TaskId).IsUnique();
+
+            entity.HasIndex(x => new
+            {
+                x.ProfileId,
+                x.CreatedAt
+            });
+        });
+
+        // 10. cosmetic_items
+        modelBuilder.Entity<CosmeticItem>(entity =>
+        {
+            entity.ToTable("cosmetic_items", table =>
+                table.HasCheckConstraint(
+                    "ck_cosmetic_items_price",
+                    "price_points > 0"
+                ));
+
+            entity.HasKey(x => x.Id);
+
+            entity.Property(x => x.Type)
+                .HasConversion<string>()
+                .HasMaxLength(30);
+        });
+
+        // 11. profile_cosmetics
+        modelBuilder.Entity<ProfileCosmetic>(entity =>
+        {
+            entity.ToTable("profile_cosmetics");
+
+            entity.HasKey(x => new
+            {
+                x.ProfileId,
+                x.ItemId
+            });
+
+            entity.HasOne(x => x.Profile)
+                .WithMany()
+                .HasForeignKey(x => x.ProfileId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(x => x.Item)
+                .WithMany()
+                .HasForeignKey(x => x.ItemId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.Property(x => x.IsEquipped)
+                .HasDefaultValue(false);
+        });
+
+        // 12. reports
+        modelBuilder.Entity<Report>(entity =>
+        {
+            entity.ToTable("reports", table =>
+                table.HasCheckConstraint(
+                    "ck_reports_target",
+                    "(project_id IS NOT NULL " +
+                    "AND feedback_id IS NULL) OR " +
+                    "(project_id IS NULL " +
+                    "AND feedback_id IS NOT NULL)"
+                ));
+
+            entity.HasKey(x => x.Id);
+
+            entity.Property(x => x.Status)
+                .HasConversion<string>()
+                .HasMaxLength(20);
+
+            entity.HasOne(x => x.Reporter)
+                .WithMany()
+                .HasForeignKey(x => x.ReporterId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(x => x.Project)
+                .WithMany()
+                .HasForeignKey(x => x.ProjectId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(x => x.Feedback)
+                .WithMany()
+                .HasForeignKey(x => x.FeedbackId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(x => x.Moderator)
+                .WithMany()
+                .HasForeignKey(x => x.ModeratorId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasIndex(x => new
+            {
+                x.Status,
+                x.CreatedAt
+            });
+        });
+
     }
 }
