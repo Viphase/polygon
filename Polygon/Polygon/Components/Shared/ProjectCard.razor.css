@@ -1,0 +1,565 @@
+﻿
+/* Общая область карточки со стрелками */
+
+.feed-card {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+}
+
+/* Круглые стрелки переключения */
+
+.feed-arrow {
+    width: 45px;
+    height: 45px;
+    flex: 0 0 45px;
+    border: 1px solid #d9d9e2;
+    border-radius: 50%;
+    background: #fff;
+    color: #1b1b28;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    transition: background .15s, border-color .15s;
+}
+
+    .feed-arrow:hover {
+        background: #f2effe;
+        border-color: #a993f4;
+    }
+
+    /* Общие стили SVG */
+
+    .feed-arrow svg,
+    .details-button svg,
+    .meta-item svg {
+        width: 21px;
+        height: 21px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.8;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+
+/* Основная горизонтальная карточка */
+
+.feed-card-shell {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    min-height: 0;
+    display: flex;
+    gap: 24px;
+    padding: 20px;
+    border-radius: 22px;
+    background: #fff;
+    border: 1px solid #e2e2e9;
+    box-shadow: 0 9px 28px #11111c0d;
+}
+
+/* Левая часть */
+
+.feed-card-image {
+    flex: 0 0 38%;
+    min-width: 0;
+    display: flex;
+}
+
+.feed-card-illustration {
+    position: relative;
+    overflow: hidden;
+    width: 100%;
+    min-height: 0;
+    border-radius: 18px;
+    background: radial-gradient( circle at 105% -5%, #6236db 0%, #321969 30%, #15121f 64%, #0a0a10 100% );
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+    .feed-card-illustration::before,
+    .feed-card-illustration::after {
+        content: "";
+        position: absolute;
+        border-radius: 50%;
+    }
+
+    .feed-card-illustration::before {
+        width: 190px;
+        height: 190px;
+        left: -80px;
+        bottom: -88px;
+        background: #673ed0;
+    }
+
+    .feed-card-illustration::after {
+        width: 200px;
+        height: 200px;
+        right: -100px;
+        top: -100px;
+        background: #733fe1;
+        opacity: .45;
+    }
+
+/* Декоративная иллюстрация */
+
+.mock-browser {
+    position: relative;
+    z-index: 2;
+    width: 62%;
+    transform: rotate(-9deg);
+    border-radius: 20px;
+    padding: 15px;
+    background: #f5f1ff;
+    box-shadow: 0 20px 30px #0003;
+}
+
+.mock-browser-top {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 14px;
+}
+
+    .mock-browser-top span {
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        background: #bcb1ef;
+    }
+
+.mock-browser-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 7px;
+}
+
+.grid-cell {
+    aspect-ratio: 1;
+    border-radius: 6px;
+    background: #dfd9f9;
+}
+
+    .grid-cell.accent {
+        background: #8b62fc;
+    }
+
+.mock-task-card {
+    position: absolute;
+    z-index: 3;
+    width: 31%;
+    right: 10%;
+    bottom: 12%;
+    padding: 15px;
+    border-radius: 17px;
+    background: #201b32;
+    box-shadow: 0 12px 25px #0005;
+}
+
+.task-line {
+    height: 8px;
+    margin-bottom: 11px;
+    border-radius: 10px;
+    background: #7a758b;
+}
+
+    .task-line:last-child {
+        margin-bottom: 0;
+    }
+
+    .task-line.accent {
+        background: #9166ff;
+    }
+
+/* Правая часть */
+
+.feed-card-content {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+/* Стадия */
+
+.feed-stage-badge {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-self: flex-start;
+    border-radius: 999px;
+    padding: 6px 12px;
+    background: #f0eaff;
+    color: #6036df;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+/* Название проекта */
+
+.feed-card-title {
+    margin: 12px 0 7px;
+    font-size: clamp(25px, 2.65vw, 40px);
+    line-height: 1.12;
+    letter-spacing: -.8px;
+    font-weight: 800;
+    color: #0d0d14;
+    overflow-wrap: anywhere;
+}
+
+/* Описание */
+
+.feed-card-description {
+    margin: 0 0 14px;
+    color: #4e4e60;
+    font-size: 15px;
+    line-height: 1.45;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
+}
+
+/* Автор, участники и дата */
+
+.feed-card-meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 7px 18px;
+    margin-bottom: 14px;
+}
+
+.meta-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    color: #626273;
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+    .meta-item svg {
+        width: 17px;
+        height: 17px;
+        color: #6c6c7d;
+        flex-shrink: 0;
+    }
+
+/* Блок помощи */
+
+.feed-help-box {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 7px;
+    padding: 11px 13px;
+    margin-bottom: 12px;
+    border-radius: 12px;
+    background: #f1ecff;
+    color: #343044;
+    font-size: 13px;
+    line-height: 1.4;
+    max-height: 76px;
+    overflow: hidden;
+}
+
+.help-label {
+    color: #6238df;
+    font-weight: 750;
+    flex-shrink: 0;
+}
+
+.help-text {
+    min-width: 0;
+}
+
+/* Нижний ряд действий */
+
+.feed-card-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: auto;
+}
+
+.feed-reactions,
+.feed-main-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+/* Кнопки лайков и комментариев */
+
+.reaction-button {
+    min-width: 68px;
+    height: 47px;
+    border: 1px solid #e3e3eb;
+    border-radius: 13px;
+    background: #f9f9fc;
+    color: #303041;
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    gap: 7px;
+    font-size: 15px;
+    font-weight: 650;
+    cursor: pointer;
+}
+
+    .reaction-button:hover {
+        background: #f2effe;
+    }
+
+    .reaction-button svg {
+        width: 24px;
+        height: 24px;
+        stroke: currentColor;
+        stroke-width: 1.85;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        fill: none;
+    }
+
+    /* Увеличенное сердечко */
+
+    .reaction-button .heart-icon {
+        width: 27px;
+        height: 27px;
+    }
+
+    /* Поставленный лайк */
+
+    .reaction-button.is-liked {
+        color: #6b3ce8;
+        background: #f1eaff;
+        border-color: #d7c8ff;
+    }
+
+        .reaction-button.is-liked .heart-icon {
+            fill: #6b3ce8;
+            stroke: #6b3ce8;
+        }
+
+    /* Три точки в значке комментариев */
+
+    .reaction-button .comment-dot {
+        fill: currentColor;
+        stroke: none;
+    }
+
+/* Основные кнопки */
+
+.respond-button,
+.details-button {
+    height: 47px;
+    padding: 0 16px;
+    border-radius: 13px;
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.respond-button {
+    border: 1px solid #6036df;
+    color: #fff;
+    background: #6036df;
+}
+
+    .respond-button:hover {
+        background: #4f24c3;
+    }
+
+.details-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    border: 1px solid #dedee7;
+    color: #161620;
+    background: #f8f8fb;
+    text-decoration: none;
+}
+
+    .details-button:hover {
+        background: #f0f0f5;
+        color: #161620;
+    }
+
+    .details-button svg {
+        width: 16px;
+        height: 16px;
+    }
+
+/* Средние экраны */
+
+@media (max-width: 1150px) and (min-width: 761px) {
+    .feed-card {
+        gap: 9px;
+    }
+
+    .feed-arrow {
+        width: 38px;
+        height: 38px;
+        flex-basis: 38px;
+    }
+
+    .feed-card-shell {
+        gap: 17px;
+        padding: 15px;
+    }
+
+    .feed-card-image {
+        flex-basis: 34%;
+    }
+
+    .feed-card-title {
+        font-size: 29px;
+    }
+
+    .feed-card-description {
+        font-size: 13px;
+        line-height: 1.36;
+        margin-bottom: 10px;
+    }
+
+    .feed-card-meta {
+        margin-bottom: 9px;
+        gap: 5px 12px;
+    }
+
+    .feed-help-box {
+        padding: 8px 10px;
+        margin-bottom: 9px;
+    }
+
+    .respond-button,
+    .details-button {
+        padding: 0 10px;
+    }
+}
+
+/* Невысокие экраны */
+
+@media (max-height: 730px) and (min-width: 761px) {
+    .feed-card-shell {
+        padding: 13px;
+    }
+
+    .feed-card-title {
+        font-size: clamp(22px, 2.1vw, 33px);
+        margin-top: 8px;
+    }
+
+    .feed-card-description {
+        -webkit-line-clamp: 2;
+        margin-bottom: 8px;
+    }
+
+    .feed-card-meta {
+        margin-bottom: 8px;
+    }
+
+    .feed-help-box {
+        padding: 8px 11px;
+        margin-bottom: 9px;
+        max-height: 57px;
+    }
+
+    .reaction-button,
+    .respond-button,
+    .details-button {
+        height: 41px;
+    }
+}
+
+/* Планшеты и телефоны */
+
+@media (max-width: 760px) {
+    .feed-card {
+        gap: 8px;
+        align-items: stretch;
+    }
+
+    .feed-arrow {
+        width: 32px;
+        height: 42px;
+        flex: 0 0 32px;
+        align-self: center;
+    }
+
+        .feed-arrow svg {
+            width: 18px;
+            height: 18px;
+        }
+
+    .feed-card-shell {
+        padding: 12px;
+        gap: 14px;
+        flex-direction: column;
+        height: auto;
+    }
+
+    .feed-card-image {
+        flex: 0 0 auto;
+        min-height: 170px;
+        height: 190px;
+    }
+
+    .feed-card-content {
+        overflow: visible;
+    }
+
+    .feed-card-title {
+        font-size: 28px;
+    }
+
+    .feed-card-description {
+        -webkit-line-clamp: 4;
+    }
+
+    .feed-card-actions {
+        align-items: stretch;
+        flex-wrap: wrap;
+    }
+
+    .feed-main-actions {
+        flex: 1;
+        justify-content: flex-end;
+    }
+}
+
+@media (max-width: 480px) {
+    .feed-card-image {
+        height: 160px;
+        min-height: 160px;
+    }
+
+    .feed-card-title {
+        font-size: 23px;
+    }
+
+    .feed-card-actions {
+        flex-direction: column;
+    }
+
+    .feed-reactions,
+    .feed-main-actions {
+        width: 100%;
+    }
+
+        .feed-main-actions > * {
+            flex: 1;
+        }
+
+    .meta-item {
+        white-space: normal;
+    }
+}
