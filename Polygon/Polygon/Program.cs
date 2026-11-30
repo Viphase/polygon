@@ -1,11 +1,14 @@
-using Polygon.Data;
-using Polygon.Services;
+
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Polygon.Components;
+using Polygon.Data;
+using Polygon.Data.Auth;
+using Polygon.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Логируем SQL-запросы только при разработке.
+// Логирование SQL-запросов во время разработки.
 if (builder.Environment.IsDevelopment())
 {
     builder.Logging.AddFilter(
@@ -13,49 +16,161 @@ if (builder.Environment.IsDevelopment())
         LogLevel.Information);
 }
 
-// Подключение основной базы Polygon.
-var connectionString = builder.Configuration
+// ========================================
+// 1. Подключение основной базы polygon_main
+// ========================================
+
+var mainConnectionString = builder.Configuration
     .GetConnectionString("PolygonMain")
     ?? throw new InvalidOperationException(
         "Не задана строка подключения PolygonMain.");
 
-// Фабрика контекстов для Blazor Interactive Server.
 builder.Services.AddDbContextFactory<AppDbContext>(options =>
-    options.UseNpgsql(connectionString)
+    options.UseNpgsql(mainConnectionString)
            .UseSnakeCaseNamingConvention());
 
-// Сервис для получения проектов.
+// Существующий сервис ленты.
 builder.Services.AddScoped<ProjectService>();
 
-// Add services to the container.
+// ========================================
+// 2. Подключение базы авторизации polygon_auth
+// ========================================
+
+var authConnectionString = builder.Configuration
+    .GetConnectionString("PolygonAuth")
+    ?? throw new InvalidOperationException(
+        "Не задана строка подключения PolygonAuth.");
+
+builder.Services.AddDbContext<AuthDbContext>(options =>
+    options.UseNpgsql(authConnectionString)
+           .UseSnakeCaseNamingConvention());
+
+// ========================================
+// 3. Настройка аутентификации
+// ========================================
+
+builder.Services
+    .AddAuthentication(options =>
+    {
+        options.DefaultScheme =
+            IdentityConstants.ApplicationScheme;
+
+        options.DefaultSignInScheme =
+            IdentityConstants.ExternalScheme;
+    })
+    .AddIdentityCookies();
+
+// ========================================
+// 4. Настройка ASP.NET Core Identity
+// ========================================
+
+builder.Services
+    .AddIdentityCore<ApplicationUser>(options =>
+    {
+        // Почта должна быть уникальной.
+        options.User.RequireUniqueEmail = true;
+
+        // До подтверждения почты вход запрещён.
+        options.SignIn.RequireConfirmedEmail = true;
+
+        // Минимальная длина пароля.
+        options.Password.RequiredLength = 12;
+
+        // Не требуем обязательного сочетания
+        // определённых классов символов.
+        options.Password.RequireDigit = false;
+        options.Password.RequireLowercase = false;
+        options.Password.RequireUppercase = false;
+        options.Password.RequireNonAlphanumeric = false;
+
+        // Защита от многократного подбора пароля.
+        options.Lockout.DefaultLockoutTimeSpan =
+            TimeSpan.FromMinutes(15);
+
+        options.Lockout.MaxFailedAccessAttempts = 5;
+        options.Lockout.AllowedForNewUsers = true;
+    })
+    .AddRoles<IdentityRole<Guid>>()
+    .AddEntityFrameworkStores<AuthDbContext>()
+    .AddSignInManager()
+    .AddDefaultTokenProviders();
+
+// ========================================
+// 5. Cookie и разрешения
+// ========================================
+
+builder.Services.ConfigureApplicationCookie(options =>
+{
+    options.LoginPath = "/account/login";
+    options.AccessDeniedPath = "/account/access-denied";
+
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+    options.Cookie.SameSite = SameSiteMode.Lax;
+
+    options.SlidingExpiration = true;
+});
+
+builder.Services.AddAuthorization();
+builder.Services.AddCascadingAuthenticationState();
+
+// ========================================
+// 6. Blazor
+// ========================================
+
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
 var app = builder.Build();
 
+// ========================================
+// 7. Тестовые данные основной базы
+// ========================================
 
-// Добавляем тестовые данные при запуске в режиме разработки
 if (app.Environment.IsDevelopment())
 {
     var dbFactory = app.Services
         .GetRequiredService<IDbContextFactory<AppDbContext>>();
 
     await DbSeeder.SeedAsync(dbFactory);
-}   
+}
 
-// Configure the HTTP request pipeline.
+// ========================================
+// 8. HTTP middleware
+// ========================================
+
 if (!app.Environment.IsDevelopment())
 {
-    app.UseExceptionHandler("/Error", createScopeForErrors: true);
-    // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
+    app.UseExceptionHandler(
+        "/Error",
+        createScopeForErrors: true);
+
     app.UseHsts();
 }
-app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
+
+app.UseStatusCodePagesWithReExecute(
+    "/not-found",
+    createScopeForStatusCodePages: true);
+
 app.UseHttpsRedirection();
 
+app.UseRouting();
+
+// Определяем текущего пользователя по cookie.
+app.UseAuthentication();
+
+// Проверяем права пользователя.
+app.UseAuthorization();
+
+// Защита форм от подделки запросов.
 app.UseAntiforgery();
 
+// ========================================
+// 9. Маршруты приложения
+// ========================================
+
 app.MapStaticAssets();
+
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 
