@@ -1,0 +1,94 @@
+﻿@page "/projects/{Id:guid}"
+@using Polygon.Services
+@inject ProjectService ProjectService
+@inject ILogger<ProjectDetails> Logger
+
+<PageTitle>Проект — Polygon</PageTitle>
+
+<a href="/projects" class="btn btn-link px-0 mb-3">
+    ← К ленте проектов
+</a>
+
+@if (isLoading)
+{
+    <p>Загрузка проекта...</p>
+}
+else if (errorMessage is not null)
+{
+    <div class="alert alert-danger">
+        @errorMessage
+    </div>
+}
+else if (project is null)
+{
+    <div class="alert alert-warning">
+        Проект не найден или скрыт.
+    </div>
+}
+else
+{
+    <h1>@project.Title</h1>
+
+    <p>
+        <span class="badge bg-secondary">
+            @ProjectStageText.Get(project.Stage)
+        </span>
+    </p>
+
+    <p><strong>Автор:</strong> @project.OwnerName</p>
+    <p><strong>Участников:</strong> @project.MemberCount</p>
+    <p><strong>Задач:</strong> @project.TaskCount</p>
+
+    <p>
+        <strong>Опубликовано (UTC):</strong>
+        @project.CreatedAt.ToString("dd.MM.yyyy")
+    </p>
+
+    <h2 class="h4 mt-4">Описание</h2>
+
+    <p class="text-break" style="white-space: pre-wrap">
+        @project.Description
+    </p>
+
+    @if (!string.IsNullOrWhiteSpace(project.HelpNeeded))
+    {
+        <h2 class="h4 mt-4">Какая помощь нужна</h2>
+
+        <p class="text-break" style="white-space: pre-wrap">
+            @project.HelpNeeded
+        </p>
+    }
+}
+
+@code {
+    [Parameter]
+    public Guid Id { get; set; }
+
+    private ProjectDetailsDto? project;
+    private bool isLoading = true;
+    private string? errorMessage;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        isLoading = true;
+        errorMessage = null;
+        project = null;
+
+        try
+        {
+            project = await ProjectService.GetProjectAsync(Id);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(
+                ex, "Не удалось загрузить проект {ProjectId}", Id);
+
+            errorMessage =
+                "Не удалось загрузить проект из базы данных.";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+}

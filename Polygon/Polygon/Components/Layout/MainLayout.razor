@@ -1,21 +1,69 @@
 ﻿@inherits LayoutComponentBase
 
-<div class="page">
-    <div class="sidebar">
-        <NavMenu />
-    </div>
+<div class="polygon-shell">
 
-    <main>
-        <div class="top-row px-4">
-            <a href="https://learn.microsoft.com/aspnet/core/" target="_blank">About</a>
+    <!-- Верхняя панель -->
+    <header class="polygon-header">
+        <div class="header-inner">
+
+            <!-- Логотип Polygon -->
+            <NavLink class="brand"
+                     href=""
+                     Match="NavLinkMatch.All">
+
+                <img src="images/polygon_logo.svg"
+                     alt="Polygon"
+                     class="brand-logo" />
+
+            </NavLink>
+
+
+            <!-- Навигация -->
+            <nav class="header-nav" aria-label="Основная навигация">
+
+                <NavLink class="header-link"
+                         href=""
+                         Match="NavLinkMatch.All">
+                    Главная
+                </NavLink>
+
+                <NavLink class="header-link"
+                         href="projects">
+                    Проекты
+                </NavLink>
+
+                <NavLink class="header-link"
+                         href="statistics">
+                    Статистика
+                </NavLink>
+
+            </nav>
+
+            <span class="header-tagline">
+                От идеи до результата
+            </span>
+
         </div>
+    </header>
 
-        <article class="content px-4">
+    <!-- Основное содержимое -->
+    <main class="polygon-main">
+        <div class="content-container">
             @Body
-        </article>
+        </div>
     </main>
+
+    <!-- Нижняя часть страницы -->
+    <footer class="polygon-footer">
+        <div class="footer-inner">
+            <span>Polygon · Школьные проекты</span>
+            <span>Создавай. Обсуждай. Завершай.</span>
+        </div>
+    </footer>
+
 </div>
 
+<!-- Стандартное уведомление Blazor об ошибке -->
 <div id="blazor-error-ui" data-nosnippet>
     An unhandled error has occurred.
     <a href="." class="reload">Reload</a>

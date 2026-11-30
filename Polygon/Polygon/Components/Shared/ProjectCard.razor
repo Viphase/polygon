@@ -1,0 +1,229 @@
+﻿@using Microsoft.AspNetCore.Components
+@using Polygon.Services
+
+<div class="feed-card">
+
+    <!-- Предыдущий проект -->
+    <button type="button"
+            class="feed-arrow"
+            aria-label="Предыдущий проект"
+            @onclick="() => OnPreviousRequested.InvokeAsync()">
+
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m14 5-7 7 7 7M7 12h14" />
+        </svg>
+    </button>
+
+    <article class="feed-card-shell">
+
+        <!-- Левая часть: иллюстрация -->
+        <div class="feed-card-image" aria-hidden="true">
+            <div class="feed-card-illustration">
+
+                <div class="mock-browser">
+                    <div class="mock-browser-top">
+                        <span></span>
+                        <span></span>
+                        <span></span>
+                    </div>
+
+                    <div class="mock-browser-grid">
+                        @for (int i = 0; i < 12; i++)
+                        {
+                            <div class="grid-cell @(i == 5 || i == 8 ? "accent" : "")"></div>
+                        }
+                    </div>
+                </div>
+
+                <div class="mock-task-card">
+                    <div class="task-line accent"></div>
+                    <div class="task-line accent"></div>
+                    <div class="task-line"></div>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- Правая часть: информация о проекте -->
+        <div class="feed-card-content">
+
+            <span class="feed-stage-badge">
+                @ProjectStageText.Get(Project.Stage)
+            </span>
+
+            <h2 class="feed-card-title">
+                @Project.Title
+            </h2>
+
+            <p class="feed-card-description">
+                @Project.Description
+            </p>
+
+            <!-- Метаданные проекта -->
+            <div class="feed-card-meta">
+
+                <span class="meta-item">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <circle cx="12" cy="8" r="3.5" />
+                        <path d="M5 21v-1.5a7 7 0 0 1 14 0V21" />
+                    </svg>
+                    @Project.OwnerName
+                </span>
+
+                <span class="meta-item">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                        <circle cx="9" cy="7" r="4" />
+                        <path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
+                    </svg>
+                    @Project.MemberCount участн.
+                </span>
+
+                <span class="meta-item">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <rect x="3" y="5" width="18" height="16" rx="2" />
+                        <path d="M7 3v4M17 3v4M3 10h18" />
+                    </svg>
+                    Опубликовано @RelativeDateText
+                </span>
+
+            </div>
+
+            <!-- Какая помощь нужна -->
+            @if (!string.IsNullOrWhiteSpace(Project.HelpNeeded))
+            {
+                <div class="feed-help-box">
+                    <span class="help-label">
+                        Нужна помощь:
+                    </span>
+
+                    <span class="help-text">
+                        @Project.HelpNeeded
+                    </span>
+                </div>
+            }
+
+            <!-- Кнопки -->
+            <div class="feed-card-actions">
+
+                <div class="feed-reactions">
+
+                    <!-- Лайк -->
+                    <button type="button"
+                            class="reaction-button @(IsLiked ? "is-liked" : "")"
+                            aria-label="@(IsLiked ? "Убрать лайк" : "Поставить лайк")"
+                            aria-pressed="@IsLiked"
+                            @onclick="() => OnLikeRequested.InvokeAsync(Project.Id)">
+
+                        <svg class="heart-icon"
+                             viewBox="0 0 24 24"
+                             aria-hidden="true">
+                            <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z" />
+                        </svg>
+
+                        <span>
+                            @(Project.LikeCount + (IsLiked ? 1 : 0))
+                        </span>
+                    </button>
+
+                    <!-- Комментарии -->
+                    <button type="button"
+                            class="reaction-button"
+                            aria-label="Открыть комментарии"
+                            @onclick="() => OnCommentRequested.InvokeAsync(Project.Id)">
+
+                        <svg class="comment-icon"
+                             viewBox="0 0 24 24"
+                             aria-hidden="true">
+
+                            <path d="M20.5 11.6a8.7 8.7 0 0 1-8.9 8.4 9 9 0 0 1-3.6-.7L3 21l1.7-4.8a8.5 8.5 0 0 1-1.2-4.6 8.5 8.5 0 0 1 8.5-8.5 8.6 8.6 0 0 1 8.5 8.5Z" />
+
+                            <circle cx="8" cy="11.7" r=".85"
+                                    class="comment-dot" />
+                            <circle cx="12" cy="11.7" r=".85"
+                                    class="comment-dot" />
+                            <circle cx="16" cy="11.7" r=".85"
+                                    class="comment-dot" />
+                        </svg>
+
+                        <span>@Project.FeedbackCount</span>
+                    </button>
+
+                </div>
+
+                <div class="feed-main-actions">
+
+                    <button type="button"
+                            class="respond-button"
+                            @onclick="() => OnRespondRequested.InvokeAsync(Project.Id)">
+                        Откликнуться
+                    </button>
+
+                    <a class="details-button"
+                       href="@($"/projects/{Project.Id}")">
+
+                        Подробнее
+
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M5 12h14m-6-6 6 6-6 6" />
+                        </svg>
+                    </a>
+
+                </div>
+
+            </div>
+        </div>
+    </article>
+
+    <!-- Следующий проект -->
+    <button type="button"
+            class="feed-arrow"
+            aria-label="Следующий проект"
+            @onclick="() => OnNextRequested.InvokeAsync()">
+
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M10 5l7 7-7 7M3 12h14" />
+        </svg>
+    </button>
+
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public ProjectFeedItem Project { get; set; } = default!;
+
+    [Parameter]
+    public bool IsLiked { get; set; }
+
+    [Parameter]
+    public EventCallback<Guid> OnLikeRequested { get; set; }
+
+    [Parameter]
+    public EventCallback OnNextRequested { get; set; }
+
+    [Parameter]
+    public EventCallback OnPreviousRequested { get; set; }
+
+    [Parameter]
+    public EventCallback<Guid> OnCommentRequested { get; set; }
+
+    [Parameter]
+    public EventCallback<Guid> OnRespondRequested { get; set; }
+
+    private string RelativeDateText
+    {
+        get
+        {
+            int days =
+                (DateTime.UtcNow.Date - Project.CreatedAt.Date).Days;
+
+            if (days <= 0)
+                return "сегодня";
+
+            if (days == 1)
+                return "вчера";
+
+            return $"{days} дн. назад";
+        }
+    }
+}

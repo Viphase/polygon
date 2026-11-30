@@ -1,4 +1,5 @@
 using Polygon.Data;
+using Polygon.Services;
 using Microsoft.EntityFrameworkCore;
 using Polygon.Components;
 
@@ -22,6 +23,9 @@ var connectionString = builder.Configuration
 builder.Services.AddDbContextFactory<AppDbContext>(options =>
     options.UseNpgsql(connectionString)
            .UseSnakeCaseNamingConvention());
+
+// Сервис для получения проектов.
+builder.Services.AddScoped<ProjectService>();
 
 // Add services to the container.
 builder.Services.AddRazorComponents()

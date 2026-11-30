@@ -1,0 +1,319 @@
+﻿
+/* Общая страница */
+
+.projects-page {
+    padding: 0 0 4px;
+    position: relative;
+}
+
+/* Заголовок */
+
+.feed-hero {
+    margin: 0 0 16px;
+}
+
+    .feed-hero h1 {
+        margin: 0 0 5px;
+        font-size: clamp(32px, 3.3vw, 46px);
+        line-height: 1.1;
+        font-weight: 800;
+        letter-spacing: -1.5px;
+        color: #0e0e14;
+    }
+
+    .feed-hero p {
+        margin: 0;
+        font-size: 15px;
+        line-height: 1.4;
+        color: #626273;
+    }
+
+/* Компактная панель поиска */
+
+.feed-tools-wrap {
+    position: relative;
+    max-width: 680px;
+    margin-bottom: 14px;
+}
+
+.feed-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+/* Строка поиска */
+
+.feed-search-bar {
+    flex: 1;
+    min-width: 0;
+    min-height: 50px;
+    padding: 0 16px;
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    background: #fff;
+    border: 1px solid #dedee6;
+    border-radius: 14px;
+}
+
+    .feed-search-bar:focus-within {
+        border-color: #7c63ed;
+        box-shadow: 0 0 0 3px #7956e81a;
+    }
+
+    .feed-search-bar input {
+        min-width: 0;
+        width: 100%;
+        background: transparent;
+        border: 0;
+        outline: 0;
+        color: #171721;
+        font-size: 15px;
+    }
+
+        .feed-search-bar input::placeholder {
+            color: #8c8c9b;
+        }
+
+/* Иконки поиска и фильтров */
+
+.toolbar-icon,
+.chevron-icon {
+    width: 21px;
+    height: 21px;
+    flex-shrink: 0;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.feed-search-bar .toolbar-icon {
+    color: #686878;
+}
+
+/* Кнопка фильтров */
+
+.filters-toggle-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    height: 50px;
+    padding: 0 17px;
+    border: 1px solid #dedee6;
+    border-radius: 14px;
+    background: #fff;
+    color: #191924;
+    font-size: 15px;
+    font-weight: 650;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+    .filters-toggle-button:hover,
+    .filters-toggle-button.is-open {
+        background: #f1effd;
+        border-color: #d8cef9;
+    }
+
+.chevron-icon {
+    width: 16px;
+    height: 16px;
+    transition: transform .2s ease;
+}
+
+    .chevron-icon.rotated {
+        transform: rotate(180deg);
+    }
+
+/* Выпадающая панель фильтров */
+
+.filters-popover {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 9px);
+    z-index: 20;
+    width: min(430px, 100%);
+    padding: 20px;
+    background: #fff;
+    border: 1px solid #dedee6;
+    border-radius: 16px;
+    box-shadow: 0 16px 45px #17172a20;
+}
+
+    .filters-popover > label:first-child {
+        display: block;
+        font-size: 13px;
+        font-weight: 650;
+        margin-bottom: 8px;
+    }
+
+.filter-checkbox {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-size: 14px;
+    margin-top: 15px;
+}
+
+.filters-actions {
+    display: flex;
+    gap: 9px;
+    margin-top: 18px;
+}
+
+.apply-filters-button,
+.reset-filters-button {
+    border-radius: 10px;
+    padding: 10px 15px;
+    font-weight: 650;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.apply-filters-button {
+    background: #6036df;
+    color: #fff;
+    border: 1px solid #6036df;
+}
+
+.reset-filters-button {
+    background: #f7f7fa;
+    color: #191921;
+    border: 1px solid #dedee6;
+}
+
+/* Главное: высота карточки относительно экрана */
+
+.single-card-feed {
+    height: clamp( 310px, calc(100dvh - 355px), 510px );
+    min-height: 0;
+}
+
+/* Точки переключения */
+
+.feed-pagination-dots {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    margin-top: 12px;
+}
+
+.dot-button {
+    width: 10px;
+    height: 10px;
+    border: 0;
+    border-radius: 50%;
+    background: #d0d0da;
+    cursor: pointer;
+    padding: 0;
+}
+
+    .dot-button.active {
+        background: #6036df;
+    }
+
+/* Сообщения о загрузке и ошибках */
+
+.state-box {
+    border: 1px solid #e4e4ed;
+    border-radius: 16px;
+    background: #fff;
+    padding: 22px;
+    color: #383848;
+}
+
+.state-error {
+    background: #fff5f5;
+    color: #9d2929;
+}
+
+/* Информационное сообщение */
+
+.feed-notice {
+    position: fixed;
+    bottom: 22px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 40;
+    max-width: min(560px, calc(100vw - 32px));
+    padding: 12px 18px;
+    background: #1b1a26;
+    color: white;
+    border-radius: 12px;
+    box-shadow: 0 12px 35px #0003;
+    font-size: 14px;
+    text-align: center;
+}
+
+/* Невысокие экраны */
+
+@media (max-height: 730px) and (min-width: 761px) {
+    .feed-hero {
+        margin-bottom: 11px;
+    }
+
+        .feed-hero h1 {
+            font-size: 34px;
+        }
+
+        .feed-hero p {
+            font-size: 14px;
+        }
+
+    .feed-tools-wrap {
+        margin-bottom: 10px;
+    }
+
+    .single-card-feed {
+        height: clamp( 260px, calc(100dvh - 325px), 410px );
+    }
+}
+
+/* Планшеты и телефоны */
+
+@media (max-width: 760px) {
+    .feed-hero h1 {
+        font-size: 34px;
+    }
+
+    .feed-hero p {
+        font-size: 14px;
+    }
+
+    .feed-toolbar {
+        gap: 8px;
+    }
+
+    .feed-search-bar {
+        flex: 1;
+        width: auto;
+    }
+
+    .filters-toggle-button {
+        padding: 0 12px;
+        gap: 7px;
+    }
+
+        .filters-toggle-button .chevron-icon {
+            display: none;
+        }
+
+    .single-card-feed {
+        height: auto;
+    }
+}
+
+@media (max-width: 450px) {
+    .filters-toggle-button {
+        font-size: 0;
+    }
+
+        .filters-toggle-button .toolbar-icon {
+            width: 23px;
+            height: 23px;
+        }
+}

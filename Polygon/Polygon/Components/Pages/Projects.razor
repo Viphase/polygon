@@ -1,0 +1,340 @@
+﻿@page "/projects"
+@using Microsoft.AspNetCore.Components.Web
+@using Polygon.Data
+@using Polygon.Services
+@using Polygon.Components.Shared
+@inject ProjectService ProjectService
+@inject NavigationManager NavigationManager
+@inject ILogger<Projects> Logger
+
+<PageTitle>Лента проектов — Polygon</PageTitle>
+
+<div class="projects-page">
+
+    <!-- Заголовок -->
+    <section class="feed-hero">
+        <h1>Лента проектов</h1>
+        <p>
+            Знакомься с идеями учеников, поддерживай интересные
+            проекты и присоединяйся к командам.
+        </p>
+    </section>
+
+    <!-- Поиск и фильтрация -->
+    <div class="feed-tools-wrap">
+
+        <section class="feed-toolbar"
+                 aria-label="Поиск и фильтры">
+
+            <!-- Поисковая строка -->
+            <div class="feed-search-bar">
+
+                <svg class="toolbar-icon"
+                     viewBox="0 0 24 24"
+                     aria-hidden="true">
+                    <circle cx="10.8" cy="10.8" r="6.8" />
+                    <path d="m16 16 5 5" />
+                </svg>
+
+                <input type="search"
+                       aria-label="Поиск проектов"
+                       placeholder="Поиск проектов..."
+                       @bind="searchText"
+                       @bind:event="oninput"
+                       @onkeydown="HandleSearchEnter" />
+            </div>
+
+            <!-- Кнопка фильтров -->
+            <button type="button"
+                    class="filters-toggle-button @(showFilters ? "is-open" : "")"
+                    aria-expanded="@showFilters"
+                    aria-controls="projects-filters"
+                    @onclick="ToggleFilters">
+
+                <svg class="toolbar-icon"
+                     viewBox="0 0 24 24"
+                     aria-hidden="true">
+
+                    <path d="M4 7h16M4 17h16" />
+                    <circle cx="9" cy="7" r="2" />
+                    <circle cx="16" cy="17" r="2" />
+                </svg>
+
+                <span>Фильтры</span>
+
+                <svg class="chevron-icon @(showFilters ? "rotated" : "")"
+                     viewBox="0 0 24 24"
+                     aria-hidden="true">
+                    <path d="m6 9 6 6 6-6" />
+                </svg>
+
+            </button>
+        </section>
+
+        <!-- Выпадающая панель -->
+        @if (showFilters)
+        {
+            <section class="filters-popover"
+                     id="projects-filters"
+                     aria-label="Настройки фильтрации">
+
+                <label for="filter-stage">
+                    Стадия проекта
+                </label>
+
+                <select id="filter-stage"
+                        class="form-select"
+                        @bind="selectedStage">
+
+                    <option value="">Все стадии</option>
+
+                    @foreach (var stage in Enum.GetValues<ProjectStage>())
+                    {
+                        <option value="@stage">
+                            @ProjectStageText.Get(stage)
+                        </option>
+                    }
+                </select>
+
+                <label class="filter-checkbox">
+                    <input type="checkbox"
+                           @bind="onlyWithHelp" />
+
+                    <span>
+                        Только проекты, которым нужна помощь
+                    </span>
+                </label>
+
+                <div class="filters-actions">
+                    <button type="button"
+                            class="apply-filters-button"
+                            @onclick="ApplyFiltersAsync">
+                        Применить
+                    </button>
+
+                    <button type="button"
+                            class="reset-filters-button"
+                            @onclick="ResetFiltersAsync">
+                        Сбросить
+                    </button>
+                </div>
+            </section>
+        }
+
+    </div>
+
+    <!-- Содержимое ленты -->
+    @if (isLoading)
+    {
+        <div class="state-box">
+            Загрузка проектов...
+        </div>
+    }
+    else if (errorMessage is not null)
+    {
+        <div class="state-box state-error">
+            @errorMessage
+        </div>
+    }
+    else if (projects.Count == 0)
+    {
+        <div class="state-box">
+            По вашему запросу ничего не найдено.
+        </div>
+    }
+    else
+    {
+        <!-- Только одна текущая карточка -->
+        <section class="single-card-feed"
+                 aria-label="Карточка проекта">
+
+            <ProjectCard Project="CurrentProject"
+                         IsLiked="@likedProjectIds.Contains(CurrentProject.Id)"
+                         OnLikeRequested="ToggleLike"
+                         OnNextRequested="ShowNextProject"
+                         OnPreviousRequested="ShowPreviousProject"
+                         OnCommentRequested="OpenComments"
+                         OnRespondRequested="RespondToProject" />
+
+        </section>
+
+        <!-- Точки переключения проектов -->
+        <nav class="feed-pagination-dots"
+             aria-label="Навигация по проектам">
+
+            @for (int i = 0; i < projects.Count; i++)
+            {
+                var index = i;
+
+                <button type="button"
+                        aria-label="Проект @(index + 1) из @projects.Count"
+                        aria-current="@(index == currentIndex ? "true" : "false")"
+                        class="dot-button @(index == currentIndex ? "active" : "")"
+                        @onclick="() => GoToIndex(index)">
+                </button>
+            }
+
+        </nav>
+    }
+
+    <!-- Сообщение о пока недоступной функции -->
+    @if (!string.IsNullOrWhiteSpace(notice))
+    {
+        <div class="feed-notice" role="status">
+            @notice
+        </div>
+    }
+
+</div>
+
+@code {
+    private List<ProjectFeedItem> projects = [];
+
+    // Лайки хранятся временно для текущей страницы.
+    private readonly HashSet<Guid> likedProjectIds = [];
+
+    private string searchText = "";
+    private string selectedStage = "";
+
+    private bool onlyWithHelp;
+    private bool showFilters;
+    private bool isLoading = true;
+
+    private string? errorMessage;
+    private string? notice;
+
+    private int currentIndex;
+
+    private ProjectFeedItem CurrentProject =>
+        projects[currentIndex];
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadProjectsAsync();
+    }
+
+    // Загрузка с фильтрацией
+    private async Task LoadProjectsAsync()
+    {
+        isLoading = true;
+        errorMessage = null;
+        notice = null;
+
+        ProjectStage? stage =
+            Enum.TryParse<ProjectStage>(
+                selectedStage, out var value)
+                ? value
+                : null;
+
+        try
+        {
+            projects = await ProjectService.GetProjectsAsync(
+                searchText,
+                stage,
+                onlyWithHelp
+            );
+
+            currentIndex = 0;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(
+                ex,
+                "Не удалось загрузить ленту проектов"
+            );
+
+            errorMessage = "Не удалось загрузить проекты.";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private void ToggleFilters()
+    {
+        showFilters = !showFilters;
+    }
+
+    private async Task ApplyFiltersAsync()
+    {
+        showFilters = false;
+        await LoadProjectsAsync();
+    }
+
+    private async Task ResetFiltersAsync()
+    {
+        searchText = "";
+        selectedStage = "";
+        onlyWithHelp = false;
+        showFilters = false;
+
+        await LoadProjectsAsync();
+    }
+
+    // Поиск при нажатии Enter
+    private Task HandleSearchEnter(KeyboardEventArgs e)
+    {
+        return e.Key == "Enter"
+            ? LoadProjectsAsync()
+            : Task.CompletedTask;
+    }
+
+    // Следующий проект
+    private Task ShowNextProject()
+    {
+        currentIndex = (currentIndex + 1) % projects.Count;
+        notice = null;
+
+        return Task.CompletedTask;
+    }
+
+    // Предыдущий проект
+    private Task ShowPreviousProject()
+    {
+        currentIndex =
+            (currentIndex - 1 + projects.Count) % projects.Count;
+
+        notice = null;
+        return Task.CompletedTask;
+    }
+
+    // Переключение нажатием на точку
+    private Task GoToIndex(int index)
+    {
+        if (index >= 0 && index < projects.Count)
+        {
+            currentIndex = index;
+            notice = null;
+        }
+
+        return Task.CompletedTask;
+    }
+
+    // Временные лайки
+    private Task ToggleLike(Guid projectId)
+    {
+        if (!likedProjectIds.Add(projectId))
+        {
+            likedProjectIds.Remove(projectId);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    // Переход на страницу проекта
+    private Task OpenComments(Guid projectId)
+    {
+        NavigationManager.NavigateTo($"/projects/{projectId}");
+        return Task.CompletedTask;
+    }
+
+    // Временная обработка отклика
+    private Task RespondToProject(Guid projectId)
+    {
+        notice =
+            "Отклики на помощь появятся после реализации авторизации и заявок.";
+
+        return Task.CompletedTask;
+    }
+}
