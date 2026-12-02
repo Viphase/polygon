@@ -1,0 +1,29 @@
+﻿
+@page "/account/settings"
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Routing
+
+@attribute [Authorize]
+@attribute [ExcludeFromInteractiveRouting]
+
+<PageTitle>Личный кабинет — Polygon</PageTitle>
+
+<section class="py-4">
+
+    <h1>Личный кабинет</h1>
+
+    <p class="text-muted">
+        Здесь появятся настройки профиля
+        и учётной записи Polygon.
+    </p>
+
+    <div id="security" class="mt-4">
+        <h2>Безопасность</h2>
+
+        <p>
+            Управление паролем и параметрами
+            безопасности добавим позднее.
+        </p>
+    </div>
+
+</section>

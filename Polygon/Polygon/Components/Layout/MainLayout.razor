@@ -1,9 +1,19 @@
-﻿@inherits LayoutComponentBase
+﻿
+@inherits LayoutComponentBase
+
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Components.Routing
+
+@inject NavigationManager Navigation
 
 <div class="polygon-shell">
 
-    <!-- Верхняя панель -->
+    <!-- ========================================
+         ВЕРХНЯЯ ПАНЕЛЬ POLYGON
+         ======================================== -->
+
     <header class="polygon-header">
+
         <div class="header-inner">
 
             <!-- Логотип Polygon -->
@@ -11,61 +21,215 @@
                      href=""
                      Match="NavLinkMatch.All">
 
-                <img src="images/polygon_logo.svg"
+                <img src="/images/polygon_logo.svg"
                      alt="Polygon"
                      class="brand-logo" />
 
             </NavLink>
 
+            <!-- Центральная навигация -->
+            <nav class="header-nav"
+                 aria-label="Основная навигация">
 
-            <!-- Навигация -->
-            <nav class="header-nav" aria-label="Основная навигация">
-
-                <NavLink class="header-link"
+                <!-- Главная -->
+                <NavLink class="@(IsAccountPage ? "header-link active" : "header-link")"
                          href=""
                          Match="NavLinkMatch.All">
+
                     Главная
+
                 </NavLink>
 
+                <!-- Лента проектов -->
                 <NavLink class="header-link"
                          href="projects">
+
                     Проекты
+
                 </NavLink>
 
+                <!-- Статистика -->
                 <NavLink class="header-link"
                          href="statistics">
+
                     Статистика
+
                 </NavLink>
 
             </nav>
 
-            <span class="header-tagline">
-                От идеи до результата
+            <!-- ========================================
+                 ПРАВАЯ ЧАСТЬ ВЕРХНЕЙ ПАНЕЛИ
+                 ======================================== -->
+
+            <div class="header-account">
+
+                <AuthorizeView>
+
+                    <!-- Пользователь авторизован -->
+                    <Authorized>
+
+                        <details class="account-menu">
+
+                            <!-- Аватар и стрелка -->
+                            <summary class="account-menu-trigger"
+                                     aria-label="Открыть меню аккаунта">
+
+                                <img src="/images/avatar-orbit.png"
+                                     alt="Аватар пользователя"
+                                     class="header-avatar" />
+
+                                <svg class="account-chevron"
+                                     viewBox="0 0 24 24"
+                                     aria-hidden="true">
+
+                                    <path d="m6 9 6 6 6-6" />
+
+                                </svg>
+
+                            </summary>
+
+                            <!-- Выпадающий список -->
+                            <div class="account-dropdown">
+
+                                <!-- Заголовок меню -->
+                                <div class="account-dropdown-heading">
+
+                                    <strong>Мой аккаунт</strong>
+
+                                    <span>Polygon</span>
+
+                                </div>
+
+                                <!-- Личный кабинет -->
+                                <a href="/account/settings">
+
+                                    Личный кабинет
+
+                                </a>
+
+                                <!-- Настройки -->
+                                <a href="/account/settings#security">
+
+                                    Настройки
+
+                                </a>
+
+                                <div class="account-dropdown-divider">
+                                </div>
+
+                                <!-- Выход подключим позднее -->
+                                <span class="account-menu-disabled"
+                                      title="Выход будет подключён позже">
+
+                                    Выйти
+
+                                </span>
+
+                            </div>
+
+                        </details>
+
+                    </Authorized>
+
+                    <!-- Пользователь НЕ авторизован -->
+                    <NotAuthorized>
+
+                        <div class="guest-actions">
+
+                            <!-- Кнопка входа -->
+                            <a class="header-login-button"
+                               href="/account/login">
+
+                                Войти
+
+                            </a>
+
+                            <!-- Кнопка регистрации -->
+                            <a class="header-register-button"
+                               href="/account/register">
+
+                                Регистрация
+
+                            </a>
+
+                        </div>
+
+                    </NotAuthorized>
+
+                </AuthorizeView>
+
+            </div>
+
+        </div>
+
+    </header>
+
+    <!-- ========================================
+         ОСНОВНОЕ СОДЕРЖИМОЕ
+         ======================================== -->
+
+    <main class="polygon-main">
+
+        <div class="content-container">
+
+            @Body
+
+        </div>
+
+    </main>
+
+    <!-- ========================================
+         ПОДВАЛ САЙТА
+         ======================================== -->
+
+    <footer class="polygon-footer">
+
+        <div class="footer-inner">
+
+            <span>
+                Polygon · Школьные проекты
+            </span>
+
+            <span>
+                Создавай. Обсуждай. Завершай.
             </span>
 
         </div>
-    </header>
 
-    <!-- Основное содержимое -->
-    <main class="polygon-main">
-        <div class="content-container">
-            @Body
-        </div>
-    </main>
-
-    <!-- Нижняя часть страницы -->
-    <footer class="polygon-footer">
-        <div class="footer-inner">
-            <span>Polygon · Школьные проекты</span>
-            <span>Создавай. Обсуждай. Завершай.</span>
-        </div>
     </footer>
 
 </div>
 
-<!-- Стандартное уведомление Blazor об ошибке -->
+<!-- ========================================
+     СТАНДАРТНОЕ УВЕДОМЛЕНИЕ BLAZOR
+     ======================================== -->
+
 <div id="blazor-error-ui" data-nosnippet>
+
     An unhandled error has occurred.
-    <a href="." class="reload">Reload</a>
-    <span class="dismiss">🗙</span>
+
+    <a href="." class="reload">
+
+        Reload
+
+    </a>
+
+    <span class="dismiss">
+        🗙
+    </span>
+
 </div>
+
+@code {
+
+    // Проверяем, находится ли пользователь
+    // на странице авторизации.
+
+    private bool IsAccountPage =>
+        Navigation.ToBaseRelativePath(Navigation.Uri)
+            .StartsWith(
+                "account/",
+                StringComparison.OrdinalIgnoreCase);
+
+}

@@ -1,0 +1,180 @@
+﻿
+@page "/account/register"
+
+@using Microsoft.AspNetCore.Components.Routing
+@using Polygon.Components.Account.Shared
+
+@attribute [ExcludeFromInteractiveRouting]
+
+<PageTitle>Регистрация — Polygon</PageTitle>
+
+<AuthPageShell Title="Создать аккаунт"
+               Subtitle="Присоединяйтесь к Polygon и начните реализовывать свои идеи вместе с другими учениками.">
+
+    <div class="account-form">
+
+        <!-- Отображаемое имя -->
+        <div class="account-field">
+
+            <label for="register-name">
+                Отображаемое имя
+            </label>
+
+            <div class="account-input-wrap">
+
+                <svg class="field-icon"
+                     viewBox="0 0 24 24"
+                     aria-hidden="true">
+
+                    <circle cx="12" cy="8" r="4" />
+
+                    <path d="M4 21v-2a8 8 0 0 1 16 0v2" />
+
+                </svg>
+
+                <input id="register-name"
+                       class="account-input"
+                       type="text"
+                       autocomplete="nickname"
+                       placeholder="Как вас будут видеть другие" />
+
+            </div>
+
+        </div>
+
+        <!-- Почта -->
+        <div class="account-field">
+
+            <label for="register-email">
+                Электронная почта
+            </label>
+
+            <div class="account-input-wrap">
+
+                <svg class="field-icon"
+                     viewBox="0 0 24 24"
+                     aria-hidden="true">
+
+                    <rect x="3" y="5"
+                          width="18" height="14"
+                          rx="2" />
+
+                    <path d="m3 7 9 7 9-7" />
+
+                </svg>
+
+                <input id="register-email"
+                       class="account-input"
+                       type="email"
+                       autocomplete="email"
+                       placeholder="Введите почту" />
+
+            </div>
+
+        </div>
+
+        <!-- Пароль -->
+        <div class="account-field">
+
+            <label for="register-password">
+                Пароль
+            </label>
+
+            <div class="account-input-wrap">
+
+                <svg class="field-icon"
+                     viewBox="0 0 24 24"
+                     aria-hidden="true">
+
+                    <rect x="5" y="10"
+                          width="14" height="11"
+                          rx="2" />
+
+                    <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+
+                </svg>
+
+                <input id="register-password"
+                       class="account-input"
+                       type="password"
+                       autocomplete="new-password"
+                       placeholder="Не менее 12 символов" />
+
+                <svg class="field-icon field-icon-end"
+                     viewBox="0 0 24 24"
+                     aria-hidden="true">
+
+                    <path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12Z" />
+
+                    <circle cx="12" cy="12" r="3" />
+
+                </svg>
+
+            </div>
+
+        </div>
+
+        <!-- Подтверждение пароля -->
+        <div class="account-field">
+
+            <label for="register-confirm-password">
+                Повторите пароль
+            </label>
+
+            <div class="account-input-wrap">
+
+                <svg class="field-icon"
+                     viewBox="0 0 24 24"
+                     aria-hidden="true">
+
+                    <rect x="5" y="10"
+                          width="14" height="11"
+                          rx="2" />
+
+                    <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+
+                </svg>
+
+                <input id="register-confirm-password"
+                       class="account-input"
+                       type="password"
+                       autocomplete="new-password"
+                       placeholder="Введите пароль ещё раз" />
+
+                <svg class="field-icon field-icon-end"
+                     viewBox="0 0 24 24"
+                     aria-hidden="true">
+
+                    <path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12Z" />
+
+                    <circle cx="12" cy="12" r="3" />
+
+                </svg>
+
+            </div>
+
+        </div>
+
+        <button type="button"
+                class="account-primary-button"
+                disabled
+                title="Регистрация будет подключена на следующем этапе">
+
+            Зарегистрироваться
+
+        </button>
+
+    </div>
+
+    <div class="account-form-footer">
+
+        Уже есть аккаунт?
+
+        <a class="account-link"
+           href="/account/login">
+            Войти
+        </a>
+
+    </div>
+
+</AuthPageShell>
