@@ -1,0 +1,39 @@
+﻿
+@page "/account/registration-pending"
+
+@using Microsoft.AspNetCore.Components.Routing
+@using Polygon.Components.Account.Shared
+
+@attribute [ExcludeFromInteractiveRouting]
+
+<PageTitle>Аккаунт создан — Polygon</PageTitle>
+
+<AuthPageShell Title="Аккаунт создан!"
+               Subtitle="Регистрация в Polygon прошла успешно.">
+
+    <div class="registration-success">
+
+        <div class="success-symbol" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="10" />
+                <path d="m7 12 3.5 3.5L17 9" />
+            </svg>
+        </div>
+
+        <p>
+            Мы сохранили вашу учётную запись.
+        </p>
+
+        <p class="success-description">
+            Следующим этапом мы подключим подтверждение
+            электронной почты. Пока письма не отправляются,
+            а вход в аккаунт до подтверждения недоступен.
+        </p>
+
+        <a class="success-home-link" href="/projects">
+            Вернуться к проектам
+        </a>
+
+    </div>
+
+</AuthPageShell>

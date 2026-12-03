@@ -469,3 +469,37 @@
         margin-top: 10px;
     }
 }
+
+
+
+/* =========================================
+   ОШИБКИ РЕГИСТРАЦИИ
+   ========================================= */
+
+.account-form-card ::deep .validation-message {
+    color: #c23d4b;
+    font-size: 12px;
+    line-height: 1.35;
+    margin-top: 3px;
+}
+
+/* Общая ошибка регистрации */
+
+.account-form-card ::deep .register-error {
+    padding: 11px 13px;
+    border-radius: 9px;
+    border: 1px solid #f1cbd0;
+    background: #fff3f4;
+    color: #b42d40;
+    font-size: 13px;
+    line-height: 1.4;
+}
+
+/* Небольшие экраны */
+
+@media (max-height: 800px) {
+    .account-form-card ::deep .validation-message {
+        font-size: 11px;
+        margin-top: 2px;
+    }
+}

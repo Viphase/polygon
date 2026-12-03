@@ -31,6 +31,8 @@ builder.Services.AddDbContextFactory<AppDbContext>(options =>
 
 // Существующий сервис ленты.
 builder.Services.AddScoped<ProjectService>();
+// Сервис регистрации пользователей.
+builder.Services.AddScoped<AccountRegistrationService>();
 
 // ========================================
 // 2. Подключение базы авторизации polygon_auth
@@ -122,6 +124,9 @@ builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
 var app = builder.Build();
+
+// Подготавливаем стандартные роли Polygon.
+await AuthRoleSeeder.SeedAsync(app.Services);
 
 // ========================================
 // 7. Тестовые данные основной базы
