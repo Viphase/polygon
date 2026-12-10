@@ -38,3 +38,4 @@
 *.log
 *.bak
 *~
+.DS_Store
