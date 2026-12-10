@@ -1,5 +1,5 @@
 ﻿
-@page "/account/registration-pending"
+@page "/account/registration-success"
 
 @using Microsoft.AspNetCore.Components.Routing
 @using Polygon.Components.Account.Shared
@@ -9,7 +9,7 @@
 <PageTitle>Аккаунт создан — Polygon</PageTitle>
 
 <AuthPageShell Title="Аккаунт создан!"
-               Subtitle="Регистрация в Polygon прошла успешно.">
+               Subtitle="Добро пожаловать в Polygon.">
 
     <div class="registration-success">
 
@@ -20,18 +20,16 @@
             </svg>
         </div>
 
-        <p>
-            Мы сохранили вашу учётную запись.
-        </p>
+        <p>Регистрация прошла успешно.</p>
 
         <p class="success-description">
-            Следующим этапом мы подключим подтверждение
-            электронной почты. Пока письма не отправляются,
-            а вход в аккаунт до подтверждения недоступен.
+            Теперь вы можете войти в аккаунт
+            с помощью своего логина и пароля.
         </p>
 
-        <a class="success-home-link" href="/projects">
-            Вернуться к проектам
+        <a class="success-home-link"
+           href="/account/login">
+            Перейти ко входу
         </a>
 
     </div>

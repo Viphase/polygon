@@ -1,10 +1,12 @@
-
+using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Polygon.Components;
 using Polygon.Data;
 using Polygon.Data.Auth;
 using Polygon.Services;
+using Microsoft.AspNetCore.Components.Authorization;
+using Polygon.Components.Account;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -66,26 +68,34 @@ builder.Services
 // 4. Настройка ASP.NET Core Identity
 // ========================================
 
+
 builder.Services
     .AddIdentityCore<ApplicationUser>(options =>
     {
-        // Почта должна быть уникальной.
-        options.User.RequireUniqueEmail = true;
+        // Почта не обязательна.
+        options.User.RequireUniqueEmail = false;
 
-        // До подтверждения почты вход запрещён.
-        options.SignIn.RequireConfirmedEmail = true;
+        // Стандартные допустимые символы логина.
+        // Символ @ сохранён для совместимости
+        // со старыми тестовыми аккаунтами.
+        options.User.AllowedUserNameCharacters =
+            "abcdefghijklmnopqrstuvwxyz" +
+            "ABCDEFGHIJKLMNOPQRSTUVWXYZ" +
+            "0123456789-._@+";
 
-        // Минимальная длина пароля.
+        // Подтверждение почты не требуется.
+        options.SignIn.RequireConfirmedEmail = false;
+        options.SignIn.RequireConfirmedAccount = false;
+        options.SignIn.RequireConfirmedPhoneNumber = false;
+
+        // Не менее 12 символов в пароле.
         options.Password.RequiredLength = 12;
-
-        // Не требуем обязательного сочетания
-        // определённых классов символов.
         options.Password.RequireDigit = false;
         options.Password.RequireLowercase = false;
         options.Password.RequireUppercase = false;
         options.Password.RequireNonAlphanumeric = false;
 
-        // Защита от многократного подбора пароля.
+        // Ограничиваем попытки подбора пароля.
         options.Lockout.DefaultLockoutTimeSpan =
             TimeSpan.FromMinutes(15);
 
@@ -113,9 +123,20 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.SlidingExpiration = true;
 });
 
-builder.Services.AddAuthorization();
-builder.Services.AddCascadingAuthenticationState();
 
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy(
+        "ModerateContent",
+        policy => policy.RequireRole(
+            "Moderator",
+            "Administrator"));
+});
+
+builder.Services.AddCascadingAuthenticationState();
+builder.Services.AddScoped<
+    AuthenticationStateProvider,
+    IdentityRevalidatingAuthenticationStateProvider>();
 // ========================================
 // 6. Blazor
 // ========================================
@@ -175,6 +196,31 @@ app.UseAntiforgery();
 // ========================================
 
 app.MapStaticAssets();
+
+// Безопасный выход из аккаунта Polygon.
+app.MapPost(
+    "/account/logout",
+    async (
+        HttpContext context,
+        IAntiforgery antiforgery,
+        SignInManager<ApplicationUser> signInManager) =>
+    {
+        // Проверяем защиту от подделки запроса.
+        try
+        {
+            await antiforgery.ValidateRequestAsync(context);
+        }
+        catch (AntiforgeryValidationException)
+        {
+            return Results.BadRequest();
+        }
+
+        // Удаляем cookie текущей сессии.
+        await signInManager.SignOutAsync();
+
+        return Results.LocalRedirect("/");
+    })
+    .RequireAuthorization();
 
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();

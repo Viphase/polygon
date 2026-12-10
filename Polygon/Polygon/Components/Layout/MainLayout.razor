@@ -3,6 +3,7 @@
 
 @using Microsoft.AspNetCore.Components.Authorization
 @using Microsoft.AspNetCore.Components.Routing
+@using Microsoft.AspNetCore.Components.Forms
 
 @inject NavigationManager Navigation
 
@@ -119,12 +120,19 @@
                                 </div>
 
                                 <!-- Выход подключим позднее -->
-                                <span class="account-menu-disabled"
-                                      title="Выход будет подключён позже">
+                                
+                                <form method="post"
+                                    action="/account/logout">
 
-                                    Выйти
+                                <AntiforgeryToken />
 
-                                </span>
+                                <button type="submit"
+                                    class="account-logout-button">
+                                                Выйти
+                                </button>
+
+                                </form>
+
 
                             </div>
 

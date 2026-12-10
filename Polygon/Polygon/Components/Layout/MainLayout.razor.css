@@ -566,3 +566,25 @@
             font-size: 12px;
         }
 }
+
+/* Настоящая кнопка выхода */
+
+.account-dropdown ::deep .account-logout-button {
+    display: block;
+    width: 100%;
+    padding: 11px 12px;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: #a33b52;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+}
+
+    .account-dropdown ::deep .account-logout-button:hover {
+        background: #fff0f2;
+        color: #922d43;
+    }

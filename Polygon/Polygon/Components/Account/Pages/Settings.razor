@@ -1,29 +1,379 @@
 ﻿
 @page "/account/settings"
+
+@using System.ComponentModel.DataAnnotations
 @using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Forms
 @using Microsoft.AspNetCore.Components.Routing
+@using Microsoft.AspNetCore.Identity
+@using Microsoft.EntityFrameworkCore
+@using Polygon.Data
+@using Polygon.Data.Auth
 
 @attribute [Authorize]
 @attribute [ExcludeFromInteractiveRouting]
 
+@inject UserManager<ApplicationUser> UserManager
+@inject SignInManager<ApplicationUser> SignInManager
+@inject IDbContextFactory<AppDbContext> DbFactory
+@inject NavigationManager Navigation
+
 <PageTitle>Личный кабинет — Polygon</PageTitle>
 
-<section class="py-4">
-
-    <h1>Личный кабинет</h1>
-
-    <p class="text-muted">
-        Здесь появятся настройки профиля
-        и учётной записи Polygon.
-    </p>
-
-    <div id="security" class="mt-4">
-        <h2>Безопасность</h2>
-
-        <p>
-            Управление паролем и параметрами
-            безопасности добавим позднее.
-        </p>
+@if (user is null)
+{
+    <div class="settings-error">
+        Не удалось загрузить аккаунт.
     </div>
+}
+else
+{
+    <div class="settings-layout">
 
-</section>
+        <!-- Левая часть: карточка пользователя -->
+        <aside class="settings-profile-card">
+
+            <img src="/images/avatar-orbit.png"
+                 alt="Аватар Polygon"
+                 class="settings-avatar" />
+
+            <h1>@displayName</h1>
+
+            <p class="settings-username">
+                @($"@{login}")
+            </p>
+
+            <span class="settings-role">
+                @roleName
+            </span>
+
+        </aside>
+
+        <!-- Правая часть: настройки -->
+        <div class="settings-main">
+
+            @if (Saved == "profile")
+            {
+                <div class="settings-success" role="status">
+                    Имя успешно изменено.
+                </div>
+            }
+            else if (Saved == "password")
+            {
+                <div class="settings-success" role="status">
+                    Пароль успешно изменён.
+                </div>
+            }
+
+            <!-- Настройки профиля -->
+            <section class="settings-panel">
+
+                <h2>Мой профиль</h2>
+
+                <p class="settings-description">
+                    Здесь можно изменить имя,
+                    которое видят другие ученики.
+                </p>
+
+                <EditForm Model="ProfileForm"
+                          FormName="profile-settings"
+                          method="post"
+                          OnValidSubmit="SaveProfileAsync"
+                          class="settings-form">
+
+                    <DataAnnotationsValidator />
+
+                    @if (profileError is not null)
+                    {
+                        <div class="settings-error">
+                            @profileError
+                        </div>
+                    }
+
+                    <label for="profile-display-name">
+                        Отображаемое имя
+                    </label>
+
+                    <InputText id="profile-display-name"
+                               class="settings-input"
+                               @bind-Value="ProfileForm!.DisplayName" />
+
+                    <ValidationMessage
+                        For="@(() => ProfileForm!.DisplayName)" />
+
+                    <label for="profile-login">
+                        Логин
+                    </label>
+
+                    <input id="profile-login"
+                           class="settings-input"
+                           value="@login"
+                           readonly />
+
+                    <p class="settings-hint">
+                        Логин пока нельзя изменить.
+                    </p>
+
+                    <button type="submit"
+                            class="settings-button">
+                        Сохранить изменения
+                    </button>
+
+                </EditForm>
+
+            </section>
+
+            <!-- Настройки безопасности -->
+            <section class="settings-panel" id="security">
+
+                <h2>Безопасность</h2>
+
+                <p class="settings-description">
+                    Чтобы изменить пароль,
+                    введите текущий и новый пароль.
+                </p>
+
+                <EditForm Model="PasswordForm"
+                          FormName="password-settings"
+                          method="post"
+                          OnValidSubmit="ChangePasswordAsync"
+                          class="settings-form">
+
+                    <DataAnnotationsValidator />
+
+                    @if (passwordError is not null)
+                    {
+                        <div class="settings-error">
+                            @passwordError
+                        </div>
+                    }
+
+                    <label for="current-password">
+                        Текущий пароль
+                    </label>
+
+                    <InputText id="current-password"
+                               type="password"
+                               class="settings-input"
+                               autocomplete="current-password"
+                               @bind-Value="PasswordForm!.CurrentPassword" />
+
+                    <ValidationMessage
+                        For="@(() => PasswordForm!.CurrentPassword)" />
+
+                    <label for="new-password">
+                        Новый пароль
+                    </label>
+
+                    <InputText id="new-password"
+                               type="password"
+                               class="settings-input"
+                               autocomplete="new-password"
+                               @bind-Value="PasswordForm!.NewPassword" />
+
+                    <ValidationMessage
+                        For="@(() => PasswordForm!.NewPassword)" />
+
+                    <label for="confirm-new-password">
+                        Повторите новый пароль
+                    </label>
+
+                    <InputText id="confirm-new-password"
+                               type="password"
+                               class="settings-input"
+                               autocomplete="new-password"
+                               @bind-Value="PasswordForm!.ConfirmPassword" />
+
+                    <ValidationMessage
+                        For="@(() => PasswordForm!.ConfirmPassword)" />
+
+                    <button type="submit"
+                            class="settings-button">
+                        Изменить пароль
+                    </button>
+
+                </EditForm>
+
+                <p class="settings-hint">
+                    Если вы полностью потеряли доступ к аккаунту,
+                    автоматическое восстановление пока недоступно.
+                    Не используйте один пароль на разных сайтах.
+                </p>
+
+            </section>
+
+        </div>
+
+    </div>
+}
+
+@code {
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    [Parameter]
+    [SupplyParameterFromQuery(Name = "saved")]
+    public string? Saved { get; set; }
+
+    [SupplyParameterFromForm(FormName = "profile-settings")]
+    private ProfileInput? ProfileForm { get; set; }
+
+    [SupplyParameterFromForm(FormName = "password-settings")]
+    private PasswordInput? PasswordForm { get; set; }
+
+    private ApplicationUser? user;
+
+    private string login = "";
+    private string displayName = "";
+    private string roleName = "Student";
+
+    private string? profileError;
+    private string? passwordError;
+
+    protected override async Task OnInitializedAsync()
+    {
+        ProfileForm ??= new ProfileInput();
+        PasswordForm ??= new PasswordInput();
+
+        user = await UserManager.GetUserAsync(
+            HttpContext.User);
+
+        if (user is null)
+        {
+            return;
+        }
+
+        login = user.UserName ?? "";
+
+        if (await UserManager.IsInRoleAsync(
+                user, AuthRoleSeeder.AdministratorRole))
+        {
+            roleName = "Administrator";
+        }
+        else if (await UserManager.IsInRoleAsync(
+                     user, AuthRoleSeeder.ModeratorRole))
+        {
+            roleName = "Moderator";
+        }
+
+        await using var db =
+            await DbFactory.CreateDbContextAsync();
+
+        var profile = await db.Profiles
+            .AsNoTracking()
+            .FirstOrDefaultAsync(p => p.Id == user.Id);
+
+        displayName = profile?.DisplayName ?? login;
+
+        // При GET заполняем форму значением из БД.
+        // При POST сохраняем введённые пользователем данные.
+        if (HttpContext.Request.Method == "GET")
+        {
+            ProfileForm.DisplayName = displayName;
+        }
+    }
+
+    
+private async Task SaveProfileAsync()
+{
+    if (user is null)
+    {
+        return;
+    }
+
+    string newName = ProfileForm!.DisplayName.Trim();
+
+    if (newName.Length is < 2 or > 100)
+    {
+        profileError =
+            "Имя должно содержать от 2 до 100 символов.";
+        return;
+    }
+
+    try
+    {
+        await using var db =
+            await DbFactory.CreateDbContextAsync();
+
+        var profile = await db.Profiles
+            .FirstOrDefaultAsync(p => p.Id == user.Id);
+
+        if (profile is null)
+        {
+            profileError = "Профиль не найден.";
+            return;
+        }
+
+        profile.DisplayName = newName;
+
+        await db.SaveChangesAsync();
+    }
+    catch (Exception)
+    {
+        profileError =
+            "Не удалось сохранить изменения.";
+        return;
+    }
+
+    // Перенаправление выполняется ПОСЛЕ try/catch.
+    Navigation.NavigateTo(
+        "/account/settings?saved=profile",
+        forceLoad: true);
+}
+
+
+    private async Task ChangePasswordAsync()
+    {
+        if (user is null)
+        {
+            return;
+        }
+
+        var result = await UserManager.ChangePasswordAsync(
+            user,
+            PasswordForm!.CurrentPassword,
+            PasswordForm.NewPassword);
+
+        if (!result.Succeeded)
+        {
+            passwordError =
+                "Не удалось изменить пароль. " +
+                "Проверьте текущий пароль и требования " +
+                "к новому паролю.";
+            return;
+        }
+
+        // Обновляем текущую сессию после изменения пароля.
+        await SignInManager.RefreshSignInAsync(user);
+
+        Navigation.NavigateTo(
+            "/account/settings?saved=password",
+            forceLoad: true);
+    }
+
+    private sealed class ProfileInput
+    {
+        [Required(ErrorMessage = "Введите имя.")]
+        [StringLength(100, MinimumLength = 2)]
+        public string DisplayName { get; set; } = "";
+    }
+
+    private sealed class PasswordInput
+    {
+        [Required(ErrorMessage = "Введите текущий пароль.")]
+        public string CurrentPassword { get; set; } = "";
+
+        [Required(ErrorMessage = "Введите новый пароль.")]
+        [StringLength(
+            128,
+            MinimumLength = 12,
+            ErrorMessage = "Минимум 12 символов.")]
+        public string NewPassword { get; set; } = "";
+
+        [Required(ErrorMessage = "Повторите новый пароль.")]
+        [Compare(
+            nameof(NewPassword),
+            ErrorMessage = "Пароли не совпадают.")]
+        public string ConfirmPassword { get; set; } = "";
+    }
+}

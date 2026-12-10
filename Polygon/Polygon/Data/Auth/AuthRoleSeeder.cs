@@ -6,6 +6,8 @@ namespace Polygon.Data.Auth;
 public static class AuthRoleSeeder
 {
     public const string StudentRole = "Student";
+    public const string ModeratorRole = "Moderator";
+    public const string AdministratorRole = "Administrator";
 
     public static async Task SeedAsync(
         IServiceProvider services)
@@ -14,30 +16,30 @@ public static class AuthRoleSeeder
             services.CreateAsyncScope();
 
         var roleManager = scope.ServiceProvider
-            .GetRequiredService<
-                RoleManager<IdentityRole<Guid>>>();
+            .GetRequiredService<RoleManager<IdentityRole<Guid>>>();
 
-        // Проверяем, существует ли роль Student.
-        bool roleExists = await roleManager
-            .RoleExistsAsync(StudentRole);
+        string[] roles =
+        [
+            StudentRole,
+            ModeratorRole,
+            AdministratorRole
+        ];
 
-        if (roleExists)
+        foreach (string roleName in roles)
         {
-            return;
-        }
+            if (await roleManager.RoleExistsAsync(roleName))
+            {
+                continue;
+            }
 
-        // Создаём роль Student.
-        var result = await roleManager.CreateAsync(
-            new IdentityRole<Guid>(StudentRole));
+            var result = await roleManager.CreateAsync(
+                new IdentityRole<Guid>(roleName));
 
-        if (!result.Succeeded)
-        {
-            string errors = string.Join(
-                "; ",
-                result.Errors.Select(e => e.Description));
-
-            throw new InvalidOperationException(
-                $"Не удалось создать роль Student: {errors}");
+            if (!result.Succeeded)
+            {
+                throw new InvalidOperationException(
+                    $"Не удалось создать роль {roleName}.");
+            }
         }
     }
 }

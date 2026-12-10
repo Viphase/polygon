@@ -1,4 +1,5 @@
 ﻿
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Polygon.Data;
@@ -17,71 +18,69 @@ public sealed class AccountRegistrationService(
 {
     public async Task<RegistrationResult> RegisterAsync(
         string displayName,
-        string email,
+        string login,
         string password)
     {
-        // Убираем пробелы по краям.
         displayName = displayName.Trim();
-        email = email.Trim();
+        login = login.Trim();
 
-        // Создаём объект пользователя Identity.
+        // Повторная проверка на сервере.
+        if (displayName.Length is < 2 or > 100)
+        {
+            return new(false,
+                "Имя должно содержать от 2 до 100 символов.");
+        }
+
+        if (!Regex.IsMatch(
+                login,
+                @"^[a-zA-Z][a-zA-Z0-9._-]{2,29}$"))
+        {
+            return new(false,
+                "Логин должен содержать от 3 до 30 " +
+                "символов, начинаться с латинской буквы " +
+                "и использовать только буквы, цифры, " +
+                "точку, дефис или подчёркивание.");
+        }
+
         var user = new ApplicationUser
         {
-            UserName = email,
-            Email = email
+            UserName = login,
+            Email = null
         };
 
         IdentityResult createResult;
 
+        // 1. Создаём аккаунт.
         try
         {
-            // Identity проверяет данные, хеширует пароль
-            // и записывает пользователя в polygon_auth.
-            createResult = await userManager.CreateAsync(
-                user,
-                password);
+            createResult =
+                await userManager.CreateAsync(user, password);
         }
         catch (Exception ex)
         {
-            logger.LogError(
-                ex,
-                "Ошибка создания пользователя Identity");
+            logger.LogError(ex,
+                "Ошибка создания аккаунта");
 
-            return new RegistrationResult(
-                false,
-                "Не удалось создать аккаунт. Попробуйте позже.");
+            return new(false,
+                "Не удалось создать аккаунт.");
         }
 
         if (!createResult.Succeeded)
         {
-            // Не раскрываем пользователю технические
-            // подробности работы Identity.
             bool duplicate = createResult.Errors.Any(e =>
-                e.Code == "DuplicateEmail" ||
-                e.Code == "DuplicateUserName");
+                e.Code is "DuplicateUserName");
 
-            if (duplicate)
-            {
-                return new RegistrationResult(
-                    false,
-                    "Не удалось зарегистрировать этот адрес. " +
-                    "Проверьте его или используйте другой.");
-            }
-
-            return new RegistrationResult(
-                false,
-                "Не удалось создать аккаунт. " +
-                "Проверьте правильность введённых данных.");
+            return new(false, duplicate
+                ? "Этот логин уже занят."
+                : "Не удалось создать аккаунт. " +
+                  "Проверьте пароль и логин.");
         }
 
-        // Аккаунт уже создан в polygon_auth.
-        // Теперь назначаем роль и создаём профиль.
+        // 2. Назначаем Student и создаём профиль.
         try
         {
-            IdentityResult roleResult =
-                await userManager.AddToRoleAsync(
-                    user,
-                    AuthRoleSeeder.StudentRole);
+            var roleResult = await userManager.AddToRoleAsync(
+                user, AuthRoleSeeder.StudentRole);
 
             if (!roleResult.Succeeded)
             {
@@ -89,11 +88,9 @@ public sealed class AccountRegistrationService(
                     "Не удалось назначить роль Student.");
             }
 
-            // Создаём отдельный контекст polygon_main.
             await using var db =
                 await dbFactory.CreateDbContextAsync();
 
-            // ID профиля совпадает с ID аккаунта.
             var profile = new Profile
             {
                 Id = user.Id,
@@ -101,51 +98,40 @@ public sealed class AccountRegistrationService(
             };
 
             db.Profiles.Add(profile);
-
             await db.SaveChangesAsync();
 
-            // Аккаунт и профиль успешно созданы.
-            return new RegistrationResult(true);
+            return new(true);
         }
         catch (Exception ex)
         {
-            logger.LogError(
-                ex,
-                "Ошибка создания профиля для пользователя {UserId}",
+            logger.LogError(ex,
+                "Ошибка регистрации профиля {UserId}",
                 user.Id);
 
-            // Пробуем отменить создание аккаунта,
-            // чтобы не оставить его без профиля.
-            await TryDeleteUserAsync(user);
+            // Компенсирующее действие.
+            try
+            {
+                var deleteResult =
+                    await userManager.DeleteAsync(user);
 
-            return new RegistrationResult(
-                false,
-                "Не удалось завершить регистрацию. " +
-                "Попробуйте позже.");
-        }
-    }
-
-    private async Task TryDeleteUserAsync(
-        ApplicationUser user)
-    {
-        try
-        {
-            IdentityResult result =
-                await userManager.DeleteAsync(user);
-
-            if (!result.Succeeded)
+                if (!deleteResult.Succeeded)
+                {
+                    logger.LogCritical(
+                        "Не удалось удалить незавершённый " +
+                        "аккаунт {UserId}",
+                        user.Id);
+                }
+            }
+            catch (Exception deleteException)
             {
                 logger.LogCritical(
-                    "Не удалось откатить регистрацию {UserId}",
+                    deleteException,
+                    "Ошибка отката аккаунта {UserId}",
                     user.Id);
             }
-        }
-        catch (Exception ex)
-        {
-            logger.LogCritical(
-                ex,
-                "Ошибка отката регистрации {UserId}",
-                user.Id);
+
+            return new(false,
+                "Не удалось завершить регистрацию.");
         }
     }
 }
