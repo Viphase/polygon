@@ -1,0 +1,218 @@
+﻿@page "/account/register"
+
+@using System.ComponentModel.DataAnnotations
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.AspNetCore.Components.Routing
+@using Polygon.Components.Account.Shared
+@using Polygon.Services
+
+@attribute [ExcludeFromInteractiveRouting]
+
+@inject AccountRegistrationService RegistrationService
+@inject NavigationManager Navigation
+
+<PageTitle>Регистрация — Polygon</PageTitle>
+
+<AuthPageShell Title="Создать аккаунт"
+               Subtitle="Присоединяйтесь к Polygon и начните реализовывать свои идеи вместе с другими учениками.">
+
+    <EditForm Model="Input"
+              FormName="register"
+              method="post"
+              OnValidSubmit="RegisterAsync"
+              class="account-form">
+
+        <DataAnnotationsValidator />
+
+        @if (errorMessage is not null)
+        {
+            <div class="register-error" role="alert">
+                @errorMessage
+            </div>
+        }
+
+        <!-- Отображаемое имя -->
+        <div class="account-field">
+
+            <label for="register-name">
+                Отображаемое имя
+            </label>
+
+            <div class="account-input-wrap">
+
+                <svg class="field-icon"
+                     viewBox="0 0 24 24"
+                     aria-hidden="true">
+                    <circle cx="12" cy="8" r="4" />
+                    <path d="M4 21v-2a8 8 0 0 1 16 0v2" />
+                </svg>
+
+                <InputText id="register-name"
+                           class="account-input"
+                           autocomplete="nickname"
+                           placeholder="Как вас будут видеть другие"
+                           @bind-Value="Input!.DisplayName" />
+            </div>
+
+            <ValidationMessage For="@(() => Input!.DisplayName)" />
+        </div>
+
+        <!-- Логин -->
+        <div class="account-field">
+
+            <label for="register-login">
+                Логин
+            </label>
+
+            <div class="account-input-wrap">
+
+                <svg class="field-icon"
+                     viewBox="0 0 24 24"
+                     aria-hidden="true">
+                    <circle cx="12" cy="8" r="4" />
+                    <path d="M4 20c0-4 3.5-6 8-6s8 2 8 6" />
+                </svg>
+
+                <InputText id="register-login"
+                           class="account-input"
+                           autocomplete="username"
+                           placeholder="Например, alex_polygon"
+                           @bind-Value="Input!.Login" />
+            </div>
+
+            <ValidationMessage For="@(() => Input!.Login)" />
+        </div>
+
+        <!-- Пароль -->
+        <div class="account-field">
+
+            <label for="register-password">
+                Пароль
+            </label>
+
+            <div class="account-input-wrap">
+
+                <svg class="field-icon"
+                     viewBox="0 0 24 24"
+                     aria-hidden="true">
+                    <rect x="5" y="10"
+                          width="14" height="11" rx="2" />
+                    <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+                </svg>
+
+                <InputText id="register-password"
+                           class="account-input"
+                           type="password"
+                           autocomplete="new-password"
+                           placeholder="Не менее 12 символов"
+                           @bind-Value="Input!.Password" />
+            </div>
+
+            <ValidationMessage For="@(() => Input!.Password)" />
+        </div>
+
+        <!-- Повтор пароля -->
+        <div class="account-field">
+
+            <label for="register-confirm">
+                Повторите пароль
+            </label>
+
+            <div class="account-input-wrap">
+
+                <svg class="field-icon"
+                     viewBox="0 0 24 24"
+                     aria-hidden="true">
+                    <rect x="5" y="10"
+                          width="14" height="11" rx="2" />
+                    <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+                </svg>
+
+                <InputText id="register-confirm"
+                           class="account-input"
+                           type="password"
+                           autocomplete="new-password"
+                           placeholder="Введите пароль ещё раз"
+                           @bind-Value="Input!.ConfirmPassword" />
+            </div>
+
+            <ValidationMessage For="@(() => Input!.ConfirmPassword)" />
+        </div>
+
+        <button type="submit"
+                class="account-primary-button">
+            Зарегистрироваться
+        </button>
+
+    </EditForm>
+
+    <div class="account-form-footer">
+        Уже есть аккаунт?
+        <a class="account-link"
+           href="/account/login">
+            Войти
+        </a>
+    </div>
+
+</AuthPageShell>
+
+@code {
+    private string? errorMessage;
+
+    [SupplyParameterFromForm(FormName = "register")]
+    private InputModel? Input { get; set; }
+
+    protected override void OnInitialized()
+    {
+        Input ??= new InputModel();
+    }
+
+    private async Task RegisterAsync()
+    {
+        errorMessage = null;
+
+        var result = await RegistrationService.RegisterAsync(
+            Input!.DisplayName,
+            Input.Login,
+            Input.Password);
+
+        if (!result.Succeeded)
+        {
+            errorMessage = result.ErrorMessage;
+            return;
+        }
+
+        Navigation.NavigateTo(
+            "/account/registration-success",
+            forceLoad: true);
+    }
+
+    private sealed class InputModel
+    {
+        [Required(ErrorMessage = "Введите имя.")]
+        [StringLength(100, MinimumLength = 2)]
+        public string DisplayName { get; set; } = "";
+
+        [Required(ErrorMessage = "Введите логин.")]
+        [RegularExpression(
+            @"^[a-zA-Z][a-zA-Z0-9._-]{2,29}$",
+            ErrorMessage =
+                "От 3 до 30 символов. " +
+                "Начните с латинской буквы; " +
+                "допустимы цифры, точка, дефис и _.")]
+        public string Login { get; set; } = "";
+
+        [Required(ErrorMessage = "Введите пароль.")]
+        [StringLength(
+            128,
+            MinimumLength = 12,
+            ErrorMessage = "Минимум 12 символов.")]
+        public string Password { get; set; } = "";
+
+        [Required(ErrorMessage = "Повторите пароль.")]
+        [Compare(
+            nameof(Password),
+            ErrorMessage = "Пароли не совпадают.")]
+        public string ConfirmPassword { get; set; } = "";
+    }
+}

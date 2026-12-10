@@ -1,0 +1,177 @@
+﻿
+@page "/account/login"
+
+@using System.ComponentModel.DataAnnotations
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.AspNetCore.Components.Routing
+@using Microsoft.AspNetCore.Identity
+@using Polygon.Components.Account.Shared
+@using Polygon.Data.Auth
+
+@attribute [ExcludeFromInteractiveRouting]
+
+@inject SignInManager<ApplicationUser> SignInManager
+@inject NavigationManager Navigation
+
+<PageTitle>Вход — Polygon</PageTitle>
+
+<AuthPageShell Title="Вход в Polygon"
+               Subtitle="Войдите в свой аккаунт, чтобы работать над проектами и находить единомышленников.">
+
+    <EditForm Model="Input"
+              FormName="login"
+              method="post"
+              OnValidSubmit="LoginAsync"
+              class="account-form">
+
+        <DataAnnotationsValidator />
+
+        @if (errorMessage is not null)
+        {
+            <div class="register-error" role="alert">
+                @errorMessage
+            </div>
+        }
+
+        <!-- Логин -->
+        <div class="account-field">
+
+            <label for="login-username">
+                Логин
+            </label>
+
+            <div class="account-input-wrap">
+
+                <svg class="field-icon"
+                     viewBox="0 0 24 24"
+                     aria-hidden="true">
+                    <circle cx="12" cy="8" r="4" />
+                    <path d="M4 20c0-4 3.5-6 8-6s8 2 8 6" />
+                </svg>
+
+                <InputText id="login-username"
+                           class="account-input"
+                           autocomplete="username"
+                           placeholder="Введите логин"
+                           @bind-Value="Input!.Login" />
+            </div>
+
+            <ValidationMessage
+                For="@(() => Input!.Login)" />
+        </div>
+
+        <!-- Пароль -->
+        <div class="account-field">
+
+            <label for="login-password">
+                Пароль
+            </label>
+
+            <div class="account-input-wrap">
+
+                <svg class="field-icon"
+                     viewBox="0 0 24 24"
+                     aria-hidden="true">
+                    <rect x="5" y="10"
+                          width="14" height="11" rx="2" />
+                    <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+                </svg>
+
+                <InputText id="login-password"
+                           class="account-input"
+                           type="password"
+                           autocomplete="current-password"
+                           placeholder="Введите пароль"
+                           @bind-Value="Input!.Password" />
+            </div>
+
+            <ValidationMessage
+                For="@(() => Input!.Password)" />
+        </div>
+
+        <!-- Запомнить меня -->
+        <div class="login-options">
+
+            <label>
+                <InputCheckbox @bind-Value="Input!.RememberMe" />
+                Запомнить меня
+            </label>
+
+        </div>
+
+        <button type="submit"
+                class="account-primary-button">
+            Войти
+        </button>
+
+    </EditForm>
+
+    <div class="account-form-footer">
+        Нет аккаунта?
+
+        <a class="account-link"
+           href="/account/register">
+            Создать аккаунт
+        </a>
+    </div>
+
+</AuthPageShell>
+
+@code {
+    private string? errorMessage;
+
+    [SupplyParameterFromForm(FormName = "login")]
+    private InputModel? Input { get; set; }
+
+    protected override void OnInitialized()
+    {
+        Input ??= new InputModel();
+    }
+
+    private async Task LoginAsync()
+    {
+        errorMessage = null;
+
+        var result = await SignInManager.PasswordSignInAsync(
+            Input!.Login.Trim(),
+            Input.Password,
+            Input.RememberMe,
+            lockoutOnFailure: true);
+
+        if (result.Succeeded)
+        {
+            // Полная загрузка обновит состояние
+            // авторизации во всём приложении.
+            Navigation.NavigateTo(
+                "/projects",
+                forceLoad: true);
+
+            return;
+        }
+
+        if (result.IsLockedOut)
+        {
+            errorMessage =
+                "Слишком много неудачных попыток. " +
+                "Попробуйте войти через 15 минут.";
+
+            return;
+        }
+
+        errorMessage = result.RequiresTwoFactor
+            ? "Для аккаунта требуется дополнительная " +
+              "проверка, которая пока не настроена."
+            : "Неверный логин или пароль.";
+    }
+
+    private sealed class InputModel
+    {
+        [Required(ErrorMessage = "Введите логин.")]
+        public string Login { get; set; } = "";
+
+        [Required(ErrorMessage = "Введите пароль.")]
+        public string Password { get; set; } = "";
+
+        public bool RememberMe { get; set; }
+    }
+}
