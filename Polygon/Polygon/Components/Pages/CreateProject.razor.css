@@ -1,0 +1,237 @@
+﻿
+.create-project-page {
+    width: min(100%, 880px);
+    margin: 24px auto 65px;
+    padding: 0 20px;
+}
+
+.back-link {
+    display: inline-block;
+    margin-bottom: 26px;
+    color: #696578;
+    font-size: 14px;
+    text-decoration: none;
+}
+
+    .back-link:hover {
+        color: #6731e5;
+    }
+
+.create-project-heading {
+    margin-bottom: 28px;
+}
+
+    .create-project-heading h1 {
+        margin: 0 0 12px;
+        color: #18151f;
+        font-size: clamp(29px, 4vw, 39px);
+        font-weight: 800;
+    }
+
+    .create-project-heading p {
+        max-width: 650px;
+        margin: 0;
+        color: #777483;
+        font-size: 15px;
+        line-height: 1.6;
+    }
+
+/* Основная карточка */
+
+.create-project-card {
+    padding: 36px 40px;
+    border: 1px solid #e8e5ef;
+    border-radius: 20px;
+    background: #ffffff;
+    box-shadow: 0 12px 36px rgba(30, 20, 60, 0.05);
+}
+
+/* Форма */
+
+.create-project-page ::deep .create-project-form {
+    display: flex;
+    flex-direction: column;
+    gap: 25px;
+}
+
+.create-project-page ::deep .create-field {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+}
+
+    .create-project-page ::deep .create-field label {
+        color: #272333;
+        font-size: 14px;
+        font-weight: 700;
+    }
+
+.required-mark {
+    color: #6731e5;
+}
+
+.optional-mark {
+    margin-left: 8px;
+    color: #96919f;
+    font-size: 12px;
+    font-weight: 400;
+}
+
+/* Поля ввода */
+
+.create-project-page ::deep .create-input,
+.create-project-page ::deep .create-textarea {
+    width: 100%;
+    padding: 13px 15px;
+    border: 1px solid #dedbe8;
+    border-radius: 10px;
+    background: #ffffff;
+    color: #211e2b;
+    font-family: inherit;
+    font-size: 14px;
+    line-height: 1.5;
+    box-sizing: border-box;
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.create-project-page ::deep .create-input {
+    min-height: 49px;
+}
+
+.create-project-page ::deep .create-textarea {
+    resize: vertical;
+}
+
+.create-project-page ::deep .description-input {
+    min-height: 170px;
+}
+
+.create-project-page ::deep .help-input {
+    min-height: 105px;
+}
+
+.create-project-page ::deep .create-input:focus,
+.create-project-page ::deep .create-textarea:focus {
+    outline: none;
+    border-color: #7546e9;
+    box-shadow: 0 0 0 3px rgba(117, 70, 233, 0.1);
+}
+
+.create-project-page ::deep .field-hint {
+    color: #92909d;
+    font-size: 12px;
+}
+
+/* Стадия нового проекта */
+
+.create-stage-info {
+    display: flex;
+    align-items: flex-start;
+    gap: 13px;
+    padding: 17px;
+    border: 1px solid #e8e1fb;
+    border-radius: 12px;
+    background: #f8f5ff;
+}
+
+.stage-indicator {
+    width: 10px;
+    height: 10px;
+    margin-top: 5px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    background: #7546e9;
+}
+
+.create-stage-info strong {
+    color: #4e2ba7;
+    font-size: 14px;
+}
+
+.create-stage-info p {
+    margin: 6px 0 0;
+    color: #786e8a;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+/* Кнопки */
+
+.create-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+}
+
+.cancel-button,
+.submit-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 47px;
+    padding: 0 23px;
+    border-radius: 10px;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.cancel-button {
+    border: 1px solid #dedbe8;
+    background: white;
+    color: #656070;
+}
+
+    .cancel-button:hover {
+        background: #f5f3f8;
+    }
+
+.submit-button {
+    border: 0;
+    background: #6731e5;
+    color: white;
+    cursor: pointer;
+}
+
+    .submit-button:hover {
+        background: #5524cd;
+    }
+
+/* Ошибки */
+
+.create-project-page ::deep .validation-message {
+    color: #bd3d50;
+    font-size: 12px;
+}
+
+.create-error {
+    padding: 12px 15px;
+    border: 1px solid #f1c7d0;
+    border-radius: 10px;
+    background: #fff3f4;
+    color: #ae3449;
+    font-size: 13px;
+}
+
+/* Адаптивность */
+
+@media (max-width: 650px) {
+    .create-project-page {
+        margin-top: 16px;
+        padding: 0 12px;
+    }
+
+    .create-project-card {
+        padding: 24px 18px;
+    }
+
+    .create-actions {
+        flex-direction: column-reverse;
+    }
+
+    .cancel-button,
+    .submit-button {
+        width: 100%;
+    }
+}

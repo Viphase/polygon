@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Polygon.Services.Projects;
 using Polygon.Components;
 using Polygon.Data;
 using Polygon.Data.Auth;
@@ -35,6 +36,8 @@ builder.Services.AddDbContextFactory<AppDbContext>(options =>
 builder.Services.AddScoped<ProjectService>();
 // Сервис регистрации пользователей.
 builder.Services.AddScoped<AccountRegistrationService>();
+builder.Services.AddScoped<CurrentAccountService>();
+builder.Services.AddScoped<ProjectCreationService>();
 
 // ========================================
 // 2. Подключение базы авторизации polygon_auth

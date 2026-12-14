@@ -317,3 +317,30 @@
             height: 23px;
         }
 }
+
+/* Кнопка создания проекта в ленте */
+
+.create-project-entry {
+    display: flex;
+    justify-content: flex-end;
+    margin: 15px 0 20px;
+}
+
+    .create-project-entry ::deep .create-project-link {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 44px;
+        padding: 0 20px;
+        border-radius: 10px;
+        background: #6731e5;
+        color: #ffffff;
+        font-size: 14px;
+        font-weight: 700;
+        text-decoration: none;
+    }
+
+        .create-project-entry ::deep .create-project-link:hover {
+            background: #5425c9;
+            color: #ffffff;
+        }

@@ -1,0 +1,217 @@
+﻿@page "/projects/create"
+
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.AspNetCore.Components.Routing
+@using Microsoft.AspNetCore.Identity
+@using Polygon.Data.Auth
+@using Polygon.Services.Projects
+
+@attribute [Authorize]
+@attribute [ExcludeFromInteractiveRouting]
+
+@inject UserManager<ApplicationUser> UserManager
+@inject ProjectCreationService ProjectCreationService
+@inject NavigationManager Navigation
+
+<PageTitle>Создать проект — Polygon</PageTitle>
+
+<div class="create-project-page">
+
+    <a href="/projects" class="back-link">
+        ← Назад к проектам
+    </a>
+
+    <div class="create-project-heading">
+        <h1>Создать проект</h1>
+
+        <p>
+            Расскажите о своей идее.
+            Другие ученики смогут найти ваш проект
+            и присоединиться к команде.
+        </p>
+    </div>
+
+    <div class="create-project-card">
+
+        <EditForm Model="Input"
+                  FormName="create-project"
+                  method="post"
+                  OnValidSubmit="CreateAsync"
+                  class="create-project-form">
+
+            <DataAnnotationsValidator />
+
+            @if (!string.IsNullOrWhiteSpace(errorMessage))
+            {
+                <div class="create-error" role="alert">
+                    @errorMessage
+                </div>
+            }
+
+            <!-- Название проекта -->
+            <div class="create-field">
+
+                <label for="project-title">
+                    Название проекта
+                    <span class="required-mark">*</span>
+                </label>
+
+                <InputText id="project-title"
+                           class="create-input"
+                           placeholder="Например, Школьный медиаклуб"
+                           maxlength="150"
+                           @bind-Value="Input!.Title" />
+
+                <ValidationMessage For="@(() => Input!.Title)" />
+
+                <span class="field-hint">
+                    Короткое и понятное название.
+                </span>
+
+            </div>
+
+            <!-- Описание -->
+            <div class="create-field">
+
+                <label for="project-description">
+                    Описание проекта
+                    <span class="required-mark">*</span>
+                </label>
+
+                <InputTextArea id="project-description"
+                               class="create-textarea description-input"
+                               placeholder="Какую проблему решает ваш проект? Что вы хотите создать? Какая у него цель?"
+                               maxlength="5000"
+                               @bind-Value="Input!.Description" />
+
+                <ValidationMessage For="@(() => Input!.Description)" />
+
+                <span class="field-hint">
+                    Расскажите об идее подробнее.
+                    Минимум 20 символов.
+                </span>
+
+            </div>
+
+            <!-- Необходимая помощь -->
+            <div class="create-field">
+
+                <label for="project-help">
+                    Какая помощь вам нужна?
+                    <span class="optional-mark">
+                        Необязательно
+                    </span>
+                </label>
+
+                <InputTextArea id="project-help"
+                               class="create-textarea help-input"
+                               placeholder="Например, нужен дизайнер, программист или помощь с исследованием"
+                               maxlength="500"
+                               @bind-Value="Input!.HelpNeeded" />
+
+                <ValidationMessage For="@(() => Input!.HelpNeeded)" />
+
+                <span class="field-hint">
+                    Если вам нужны участники,
+                    расскажите, кого ищете.
+                </span>
+
+            </div>
+
+            <!-- Информация о стадии -->
+            <div class="create-stage-info">
+
+                <div class="stage-indicator"></div>
+
+                <div>
+                    <strong>Стадия: Идея</strong>
+
+                    <p>
+                        Новый проект начнёт со стадии
+                        «Идея». Позже вы сможете
+                        изменять его статус.
+                    </p>
+                </div>
+
+            </div>
+
+            <!-- Управление -->
+            <div class="create-actions">
+
+                <a href="/projects"
+                   class="cancel-button">
+                    Отмена
+                </a>
+
+                <button type="submit"
+                        class="submit-button">
+                    Создать проект
+                </button>
+
+            </div>
+
+        </EditForm>
+
+    </div>
+
+</div>
+
+@code {
+    // Доступен для страницы в Static SSR.
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    [SupplyParameterFromForm(FormName = "create-project")]
+    private CreateProjectInput? Input { get; set; }
+
+    private string? errorMessage;
+
+    protected override void OnInitialized()
+    {
+        Input ??= new CreateProjectInput();
+    }
+
+    private async Task CreateAsync()
+    {
+        errorMessage = null;
+
+        // Получаем пользователя из текущего HTTP-запроса.
+        var principal = HttpContext?.User;
+
+        if (principal?.Identity?.IsAuthenticated != true)
+        {
+            errorMessage =
+                "Чтобы создать проект, войдите в аккаунт.";
+            return;
+        }
+
+        // ID нельзя подменить через поля формы.
+        string? userIdText =
+            UserManager.GetUserId(principal);
+
+        if (!Guid.TryParse(userIdText, out Guid ownerId))
+        {
+            errorMessage =
+                "Не удалось определить текущего пользователя.";
+            return;
+        }
+
+        // Сохраняем проект и автора в PostgreSQL.
+        var result =
+            await ProjectCreationService.CreateAsync(
+                ownerId,
+                Input!);
+
+        if (!result.Succeeded)
+        {
+            errorMessage = result.ErrorMessage;
+            return;
+        }
+
+        // После успешного создания возвращаемся в ленту.
+        Navigation.NavigateTo(
+            "/projects",
+            forceLoad: true);
+    }
+}
