@@ -1,4 +1,6 @@
+using System.ComponentModel.DataAnnotations;
 using Microsoft.EntityFrameworkCore;
+using Polygon.Services.Projects;
 using Polygon.Data;
 
 namespace Polygon.Services;
@@ -58,7 +60,7 @@ public sealed class ProjectService(
     }
 
     public async Task<List<ProjectFeedItem>> GetProjectsAsync(
-        string? searchText, ProjectStage? stage, bool onlyWithHelp, bool following = false,
+        string? searchText, ProjectStage[] stages, bool onlyWithHelp, bool following = false,
         bool mine = false, int limit = 24)
     {
         await using var db = await dbFactory.CreateDbContextAsync();
@@ -71,7 +73,7 @@ public sealed class ProjectService(
                 || EF.Functions.ILike(p.OwnerName, pattern)
                 || (p.HelpNeeded != null && EF.Functions.ILike(p.HelpNeeded, pattern)));
         }
-        if (stage.HasValue) query = query.Where(p => p.Stage == stage);
+        if (stages.Length > 0) query = query.Where(p => stages.Contains(p.Stage));
         if (onlyWithHelp) query = query.Where(p => p.HelpNeeded != null && p.HelpNeeded != "");
         if (following) query = query.Where(p => p.Following);
         if (mine) query = query.Where(p => p.CanEdit);
@@ -123,6 +125,7 @@ public sealed class ProjectService(
         if (body.Trim().Length is < 1 or > 2000 ||
             !await db.Projects.AnyAsync(p => p.Id == id && !p.IsHidden))
             throw new InvalidOperationException("Проверьте текст отзыва и доступность проекта.");
+        if (!ProjectText.IsAllowed(body)) throw new ValidationException(ProjectText.LanguageError);
         if (await db.Feedbacks.AnyAsync(f => f.Id == operationId && f.AuthorId == viewer)) return;
         db.Feedbacks.Add(new Feedback { Id = operationId, ProjectId = id, AuthorId = viewer, Body = body.Trim() });
         await db.SaveChangesAsync();
@@ -137,6 +140,8 @@ public sealed class ProjectService(
         if (project is null) throw new UnauthorizedAccessException();
         if (body.Trim().Length is < 1 or > 3000 || help?.Length > 500 || !Enum.IsDefined(stage))
             throw new InvalidOperationException("Проверьте текст новости и этап проекта.");
+        if (!ProjectText.IsAllowed(body) || !ProjectText.IsAllowed(help))
+            throw new ValidationException(ProjectText.LanguageError);
         if (await db.Updates.AnyAsync(u => u.Id == operationId && u.AuthorId == viewer)) return;
 
         project.Stage = stage;

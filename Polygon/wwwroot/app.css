@@ -67,7 +67,7 @@ svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width:
 .icon-btn:hover { background: var(--subtle); color: var(--accent); }
 .theme-toggle .sun, [data-bs-theme="dark"] .theme-toggle .moon { display: none; }
 [data-bs-theme="dark"] .theme-toggle .sun { display: inline; }
-.support { gap: 5px; padding: 0 6px; border-radius: 9px; font-variant-numeric: tabular-nums; }
+.support { color: inherit; gap: 5px; padding: 0 6px; border-radius: 9px; font-variant-numeric: tabular-nums; }
 .token { width: 23px; height: 25px; stroke: none; color: #9693a2; }
 .support.given, .support:hover { color: var(--accent); }
 .support.given .token, .support:hover .token { color: #8965fe; }
@@ -172,7 +172,7 @@ html[data-nav-hidden] .site-header { top: -90px; }
         transform-origin: top right;
         animation: open-menu 150ms cubic-bezier(.18,.76,.32,1);
     }
-    main > :is(.gallery, .editor, .detail, .account-message, .account-form-card, .settings-layout, .statistics) {
+    main > :is(.gallery, .editor, .detail, .account-message, .settings-layout, .statistics) {
         animation: enter-page 175ms cubic-bezier(.2,.72,.28,1);
     }
     :is(.action, .secondary, .account-primary-button, .icon-btn, .settings-button, .support, .profile-menu summary) {

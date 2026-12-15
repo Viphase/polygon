@@ -15,7 +15,7 @@
                     {
                         <h1>Требуется авторизация</h1>
                         <p>Войдите в Polygon, чтобы открыть эту страницу.</p>
-                        <a class="action" href="@AccountLinks.WithReturn("/account/login", new Uri(Navigation.Uri).PathAndQuery)">Войти</a>
+                        <a class="action" href="@AccountLinks.Login(Navigation)" data-enhance-nav="false">Войти</a>
                     }
                 </section>
             </NotAuthorized>

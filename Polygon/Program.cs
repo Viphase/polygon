@@ -92,8 +92,7 @@ builder.Services
         options.SignIn.RequireConfirmedAccount = false;
         options.SignIn.RequireConfirmedPhoneNumber = false;
 
-        // Не менее 12 символов в пароле.
-        options.Password.RequiredLength = 12;
+        options.Password.RequiredLength = AccountRegistrationService.MinimumPasswordLength;
         options.Password.RequireDigit = false;
         options.Password.RequireLowercase = false;
         options.Password.RequireUppercase = false;

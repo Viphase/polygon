@@ -16,8 +16,10 @@
         </label>
         <ValidationMessage For="() => input.Title" />
         <label>Описание
+            <small id="word-count">Минимум @ProjectText.MinimumWords слов · сейчас @words</small>
             <InputTextArea @bind-Value="input.Description" rows="5" maxlength="5000"
-                           placeholder="Первые строки увидят в каталоге. Расскажите, что уже можно попробовать." />
+                           aria-describedby="word-count" @oninput="CountWords"
+                           placeholder="Что вы делаете, для кого и что уже можно попробовать?" />
         </label>
         <ValidationMessage For="() => input.Description" />
         <label>Обложка <small>JPEG, PNG или WebP до 10 МБ · по желанию</small>
@@ -57,6 +59,9 @@
     private readonly CreateProjectInput input = new();
     private string? error, preview;
     private bool busy, uploading;
+    private int words;
+
+    private void CountWords(ChangeEventArgs args) => words = ProjectText.CountWords(args.Value as string);
 
     private void RemoveCover()
     {

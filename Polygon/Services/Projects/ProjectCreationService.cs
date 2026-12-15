@@ -1,4 +1,5 @@
 ﻿
+using System.ComponentModel.DataAnnotations;
 using Microsoft.EntityFrameworkCore;
 using Polygon.Data;
 
@@ -28,17 +29,9 @@ public sealed class ProjectCreationService(
                 "Название должно содержать от 3 до 150 символов.");
         }
 
-        if (description.Length is < 20 or > 5000)
-        {
-            return new(false, ErrorMessage:
-                "Описание должно содержать от 20 до 5000 символов.");
-        }
-
-        if (helpNeeded?.Length > 500)
-        {
-            return new(false, ErrorMessage:
-                "Описание необходимой помощи слишком длинное.");
-        }
+        var errors = new List<ValidationResult>();
+        if (!Validator.TryValidateObject(input, new ValidationContext(input), errors, validateAllProperties: true))
+            return new(false, ErrorMessage: errors[0].ErrorMessage);
 
         if (string.IsNullOrWhiteSpace(helpNeeded))
         {

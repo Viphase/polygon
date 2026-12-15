@@ -16,6 +16,10 @@ public sealed class AccountRegistrationService(
     IDbContextFactory<AppDbContext> dbFactory,
     ILogger<AccountRegistrationService> logger)
 {
+    public const string LoginPattern = @"^[a-zA-Z][a-zA-Z0-9._-]{2,29}\z";
+    public const string LoginHint = "От 3 до 30 символов. Начните с латинской буквы, дальше можно добавить цифры, точку, дефис или подчёркивание.";
+    public const int MinimumPasswordLength = 8;
+
     public async Task<RegistrationResult> RegisterAsync(
         string displayName,
         string login,
@@ -31,18 +35,10 @@ public sealed class AccountRegistrationService(
                 "Имя должно содержать от 2 до 100 символов.");
         }
 
-        bool emailLogin = login.Contains('@');
-        if (emailLogin)
-        {
-            if (login.Length > 254 || !new System.ComponentModel.DataAnnotations.EmailAddressAttribute().IsValid(login))
-                return new(false, "Проверьте адрес электронной почты.");
-        }
-        else if (!Regex.IsMatch(login, @"^[a-zA-Z][a-zA-Z0-9._-]{2,29}$"))
-        {
-            return new(false, "Введите email или логин из 3–30 символов, начиная с латинской буквы.");
-        }
+        if (!Regex.IsMatch(login, LoginPattern))
+            return new(false, LoginHint);
 
-        var user = new ApplicationUser { UserName = login, Email = emailLogin ? login : null };
+        var user = new ApplicationUser { UserName = login };
         return await CreateAsync(user, displayName, password, null);
     }
 

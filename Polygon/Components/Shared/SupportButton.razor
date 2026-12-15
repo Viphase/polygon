@@ -1,14 +1,23 @@
 @inject ProjectService Projects
 @inject NavigationManager Navigation
-@inject CurrentAccountService Account
 @inject ILogger<SupportButton> Logger
 
-<button type="button" class="support @(supported ? "given" : "")" disabled="@busy"
-        aria-label="@(supported ? "Забрать жетон" : "Поддержать проект")"
-        title="@(supported ? "Забрать жетон" : "Поддержать проект")"
-        aria-pressed="@supported.ToString().ToLowerInvariant()" @onclick="Toggle">
-    <Token /> @count
-</button>
+<AuthorizeView>
+    <NotAuthorized>
+        <a class="support" href="@AccountLinks.Login(Navigation)" data-enhance-nav="false"
+           aria-label="Войдите, чтобы поддержать проект" title="Войдите, чтобы поддержать проект">
+            <Token /> @count
+        </a>
+    </NotAuthorized>
+    <Authorized>
+        <button type="button" class="support @(supported ? "given" : "")" disabled="@busy"
+                aria-label="@(supported ? "Забрать жетон" : "Поддержать проект")"
+                title="@(supported ? "Забрать жетон" : "Поддержать проект")"
+                aria-pressed="@supported.ToString().ToLowerInvariant()" @onclick="Toggle">
+            <Token /> @count
+        </button>
+    </Authorized>
+</AuthorizeView>
 @if (failed)
 {
     <small role="alert">Не удалось сохранить жетон</small>
@@ -35,11 +44,6 @@
         failed = false;
         try
         {
-            if (await Account.GetUserIdAsync() is null)
-            {
-                Navigation.NavigateTo($"/account/login?returnUrl=/projects/{Project.Id}");
-                return;
-            }
             await Projects.SetInterestAsync(Project.Id, supported: !supported);
             supported = !supported;
             count += supported ? 1 : -1;

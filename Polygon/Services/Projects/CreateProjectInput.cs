@@ -16,15 +16,13 @@ public sealed class CreateProjectInput
         MinimumLength = 3,
         ErrorMessage =
             "Название должно содержать от 3 до 150 символов.")]
+    [CustomValidation(typeof(ProjectText), nameof(ProjectText.ValidateLanguage))]
     public string Title { get; set; } = "";
 
     [Required(
         ErrorMessage = "Введите описание проекта.")]
-    [StringLength(
-        5000,
-        MinimumLength = 20,
-        ErrorMessage =
-            "Описание должно содержать от 20 до 5000 символов.")]
+    [StringLength(5000, ErrorMessage = "Описание не должно превышать 5000 символов.")]
+    [CustomValidation(typeof(ProjectText), nameof(ProjectText.ValidateDescription))]
     public string Description { get; set; } = "";
 
     [StringLength(
@@ -32,5 +30,6 @@ public sealed class CreateProjectInput
         ErrorMessage =
             "Описание необходимой помощи не должно " +
             "превышать 500 символов.")]
+    [CustomValidation(typeof(ProjectText), nameof(ProjectText.ValidateLanguage))]
     public string? HelpNeeded { get; set; }
 }

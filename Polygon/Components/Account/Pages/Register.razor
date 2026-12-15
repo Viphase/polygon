@@ -63,7 +63,7 @@
         <div class="account-field">
 
             <label for="register-login">
-                Логин или email
+                Логин
             </label>
 
             <div class="account-input-wrap">
@@ -78,7 +78,8 @@
                 <InputText id="register-login"
                            class="account-input"
                            autocomplete="username"
-                           placeholder="alex_polygon или alex@example.org"
+                           maxlength="30"
+                           placeholder="Например, alex_polygon"
                            @bind-Value="Input!.Login" />
             </div>
 
@@ -106,7 +107,7 @@
                            class="account-input"
                            type="password"
                            autocomplete="new-password"
-                           placeholder="Не менее 12 символов"
+                           placeholder="Не менее 8 символов"
                            @bind-Value="Input!.Password" />
             </div>
 
@@ -197,14 +198,14 @@
         public string DisplayName { get; set; } = "";
 
         [Required(ErrorMessage = "Введите логин.")]
-        [StringLength(254, ErrorMessage = "Максимум 254 символа.")]
+        [RegularExpression(AccountRegistrationService.LoginPattern, ErrorMessage = AccountRegistrationService.LoginHint)]
         public string Login { get; set; } = "";
 
         [Required(ErrorMessage = "Введите пароль.")]
         [StringLength(
             128,
-            MinimumLength = 12,
-            ErrorMessage = "Минимум 12 символов.")]
+            MinimumLength = AccountRegistrationService.MinimumPasswordLength,
+            ErrorMessage = "Пароль должен содержать от 8 до 128 символов.")]
         public string Password { get; set; } = "";
 
         [Required(ErrorMessage = "Повторите пароль.")]

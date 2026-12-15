@@ -100,7 +100,7 @@ else
 
                     @if (hasPassword)
                     {
-                        <label for="profile-login">@(login.Contains('@') ? "Email" : "Логин")</label>
+                        <label for="profile-login">Логин</label>
                         <input id="profile-login" class="settings-input" value="@login" readonly />
                     }
 
@@ -157,6 +157,7 @@ else
                         </label>
 
                         <InputText id="new-password"
+                                   placeholder="Не менее 8 символов"
                                    type="password"
                                    class="settings-input"
                                    autocomplete="new-password"
@@ -349,8 +350,8 @@ else
         [Required(ErrorMessage = "Введите новый пароль.")]
         [StringLength(
             128,
-            MinimumLength = 12,
-            ErrorMessage = "Минимум 12 символов.")]
+            MinimumLength = AccountRegistrationService.MinimumPasswordLength,
+            ErrorMessage = "Пароль должен содержать от 8 до 128 символов.")]
         public string NewPassword { get; set; } = "";
 
         [Required(ErrorMessage = "Повторите новый пароль.")]
