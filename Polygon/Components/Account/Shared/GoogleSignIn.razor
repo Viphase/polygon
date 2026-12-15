@@ -1,0 +1,22 @@
+@using Microsoft.AspNetCore.Authentication
+@using Microsoft.AspNetCore.Authentication.Google
+@inject IAuthenticationSchemeProvider Schemes
+
+@if (enabled)
+{
+    <form method="post" action="@AccountLinks.WithReturn("/account/google", ReturnUrl)" data-enhance="false">
+        <AntiforgeryToken />
+        <button type="submit" class="google-sign-in">Продолжить с Google</button>
+    </form>
+    <div class="auth-divider">или</div>
+}
+
+@code {
+    [Parameter] public string? ReturnUrl { get; set; }
+    private bool enabled;
+
+    protected override async Task OnInitializedAsync()
+    {
+        enabled = await Schemes.GetSchemeAsync(GoogleDefaults.AuthenticationScheme) is not null;
+    }
+}

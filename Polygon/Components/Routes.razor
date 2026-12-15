@@ -1,38 +1,25 @@
 @inject NavigationManager Navigation
 
-@using Microsoft.AspNetCore.Components.Authorization
-
-<Router AppAssembly="typeof(Program).Assembly"
-        NotFoundPage="typeof(Pages.NotFound)">
-
+<Router AppAssembly="typeof(Program).Assembly" NotFoundPage="typeof(Pages.NotFound)">
     <Found Context="routeData">
-
-        <AuthorizeRouteView RouteData="routeData"
-                            DefaultLayout="typeof(Layout.MainLayout)">
-
+        <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(Layout.MainLayout)">
             <NotAuthorized>
-                <div class="container py-5 text-center">
-
-                    <h1>Требуется авторизация</h1>
-
-                    <p>
-                        Для просмотра этой страницы
-                        необходимо войти в Polygon.
-                    </p>
-
-                    <a class="btn btn-primary"
-                       href="/account/login?returnUrl=@Uri.EscapeDataString(new Uri(Navigation.Uri).PathAndQuery)">
-                        Войти
-                    </a>
-
-                </div>
+                <section class="account-message">
+                    @if (context.User.Identity?.IsAuthenticated == true)
+                    {
+                        <h1>Доступ ограничен</h1>
+                        <p>У вашей учётной записи нет доступа к этой странице.</p>
+                        <a class="action" href="/projects">К проектам</a>
+                    }
+                    else
+                    {
+                        <h1>Требуется авторизация</h1>
+                        <p>Войдите в Polygon, чтобы открыть эту страницу.</p>
+                        <a class="action" href="@AccountLinks.WithReturn("/account/login", new Uri(Navigation.Uri).PathAndQuery)">Войти</a>
+                    }
+                </section>
             </NotAuthorized>
-
         </AuthorizeRouteView>
-
-        <FocusOnNavigate RouteData="routeData"
-                         Selector="h1" />
-
+        <FocusOnNavigate RouteData="routeData" Selector="h1" />
     </Found>
-
 </Router>

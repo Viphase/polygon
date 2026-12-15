@@ -1,9 +1,54 @@
 (() => {
     const root = document.documentElement;
     const preferred = window.matchMedia("(prefers-color-scheme: dark)");
-    let theme;
-    try { theme = localStorage.getItem("polygon-theme"); } catch {}
-    root.dataset.bsTheme = theme || (preferred.matches ? "dark" : "light");
+    const themeKey = "polygon-theme";
+    let savedTheme;
+    try { savedTheme = localStorage.getItem(themeKey); } catch {}
+
+    function applyTheme() {
+        const mode = savedTheme === "light" || savedTheme === "dark"
+            ? savedTheme : preferred.matches ? "dark" : "light";
+        if (root.dataset.bsTheme !== mode) root.dataset.bsTheme = mode;
+    }
+
+    applyTheme();
+    preferred.addEventListener("change", applyTheme);
+    window.addEventListener("storage", event => {
+        if (event.key === themeKey || event.key === null) {
+            savedTheme = event.newValue;
+            applyTheme();
+        }
+    });
+    // Enhanced SSR navigation reconciles the html attributes before the next paint.
+    new MutationObserver(applyTheme).observe(root, {attributeFilter: ["data-bs-theme"]});
+
+    let lastY = 0;
+    let distance = 0;
+    function showNavigation() {
+        distance = 0;
+        lastY = Math.max(0, window.scrollY);
+        root.removeAttribute("data-nav-hidden");
+    }
+
+    window.addEventListener("pageshow", showNavigation);
+    document.addEventListener("focusin", event => {
+        if (event.target.closest(".site-header")) showNavigation();
+    });
+    document.addEventListener("scroll", () => {
+        const y = Math.max(0, Math.min(window.scrollY, root.scrollHeight - window.innerHeight));
+        const delta = y - lastY;
+        lastY = y;
+        if (y < 82 || document.querySelector(".profile-menu[open], .site-header :focus-visible")) {
+            showNavigation();
+            return;
+        }
+        if (Math.sign(distance) !== Math.sign(delta)) distance = 0;
+        distance += delta;
+        if (distance > 26 && !root.hasAttribute("data-nav-hidden")) {
+            root.setAttribute("data-nav-hidden", "");
+        }
+        if (distance < -5) showNavigation();
+    }, { passive: true });
 
     let previousGallery = null;
     document.addEventListener("click", event => {
@@ -16,9 +61,9 @@
             return;
         }
         if (event.target.closest(".theme-toggle")) {
-            const next = root.dataset.bsTheme === "light" ? "dark" : "light";
-            root.dataset.bsTheme = next;
-            try { localStorage.setItem("polygon-theme", next); } catch {}
+            savedTheme = root.dataset.bsTheme === "dark" ? "light" : "dark";
+            applyTheme();
+            try { localStorage.setItem(themeKey, savedTheme); } catch {}
         }
         const menu = document.querySelector(".profile-menu[open]");
         if (menu && !event.target.closest(".profile-menu summary")) menu.open = false;

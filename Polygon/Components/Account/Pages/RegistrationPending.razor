@@ -1,37 +1,14 @@
-﻿
 @page "/account/registration-success"
-
-@using Microsoft.AspNetCore.Components.Routing
-@using Polygon.Components.Account.Shared
-
 @attribute [ExcludeFromInteractiveRouting]
 
 <PageTitle>Аккаунт создан — Polygon</PageTitle>
 
-<AuthPageShell Title="Аккаунт создан!"
-               Subtitle="Добро пожаловать в Polygon.">
+<section class="account-message">
+    <h1>Аккаунт создан</h1>
+    <p>Войдите в Polygon, чтобы опубликовать проект или оставить отзыв.</p>
+    <a class="action" href="@AccountLinks.WithReturn("/account/login", ReturnUrl)">Перейти ко входу</a>
+</section>
 
-    <div class="registration-success">
-
-        <div class="success-symbol" aria-hidden="true">
-            <svg viewBox="0 0 24 24">
-                <circle cx="12" cy="12" r="10" />
-                <path d="m7 12 3.5 3.5L17 9" />
-            </svg>
-        </div>
-
-        <p>Регистрация прошла успешно.</p>
-
-        <p class="success-description">
-            Теперь вы можете войти в аккаунт
-            с помощью своего логина и пароля.
-        </p>
-
-        <a class="success-home-link"
-           href="/account/login">
-            Перейти ко входу
-        </a>
-
-    </div>
-
-</AuthPageShell>
+@code {
+    [SupplyParameterFromQuery] public string? ReturnUrl { get; set; }
+}

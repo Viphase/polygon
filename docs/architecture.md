@@ -2,7 +2,7 @@
 
 ## Действующая версия
 
-Blazor Web App на .NET 10 использует Interactive Server для проектов и статический SSR для форм Identity. Вход по логину и паролю. При регистрации `ApplicationUser` и `Profile` получают один GUID. В `AppDbContext` хранятся работы и социальные действия, в `AuthDbContext` — аккаунты и роли.
+Blazor Web App на .NET 10 использует Interactive Server для проектов и статический SSR для форм Identity. Вход по логину или email с паролем, а при настройке OAuth — также через Google. При регистрации `ApplicationUser` и `Profile` получают один GUID. В `AppDbContext` хранятся работы и социальные действия, в `AuthDbContext` — аккаунты и роли.
 
 ## Устройство приложения
 

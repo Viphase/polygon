@@ -56,7 +56,7 @@ builder.Services.AddDbContext<AuthDbContext>(options =>
 // 3. Настройка аутентификации
 // ========================================
 
-builder.Services
+var authentication = builder.Services
     .AddAuthentication(options =>
     {
         options.DefaultScheme =
@@ -64,8 +64,9 @@ builder.Services
 
         options.DefaultSignInScheme =
             IdentityConstants.ExternalScheme;
-    })
-    .AddIdentityCookies();
+    });
+authentication.AddIdentityCookies();
+authentication.AddPolygonGoogle(builder.Configuration);
 
 // ========================================
 // 4. Настройка ASP.NET Core Identity
@@ -199,6 +200,7 @@ app.UseAntiforgery();
 // ========================================
 
 app.MapStaticAssets();
+app.MapPolygonGoogle();
 app.MapGet("/projects/{id:guid}/cover", async (Guid id, IDbContextFactory<AppDbContext> factory, HttpContext http) =>
 {
     await using var db = await factory.CreateDbContextAsync();

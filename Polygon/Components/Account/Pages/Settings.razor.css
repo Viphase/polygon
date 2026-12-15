@@ -3,7 +3,7 @@
 .settings-avatar { width: 108px; height: 108px; border-radius: 50%; object-fit: cover; }
 .settings-profile-card h1 { font-size: 23px; margin: 16px 0 4px; }
 .settings-username { color: var(--muted); overflow-wrap: anywhere; }
-.settings-role { font-weight: 750; color: var(--accent); }
+.settings-profile-card a { font-weight: 700; font-size: 14px; }
 .settings-panel { padding-bottom: 48px; }
 .settings-success { color: var(--accent); margin-bottom: 20px; }
 @media (max-width: 730px) {

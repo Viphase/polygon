@@ -12,8 +12,10 @@
         </nav>
         <div class="tools">
             <button type="button" class="icon-btn theme-toggle" aria-label="Сменить тему" title="Сменить тему">
-                <svg class="moon" viewBox="0 0 24 24"><path d="M20.5 14A9 9 0 0 1 10 3.5 9 9 0 1 0 20.5 14Z"/></svg>
-                <svg class="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path class="moon" d="M20.5 14A9 9 0 0 1 10 3.5 9 9 0 1 0 20.5 14Z"/>
+                    <g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g>
+                </svg>
             </button>
             <a class="action create" href="/projects/create" aria-label="Создать проект">
                 <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>Создать проект</span>
@@ -24,7 +26,10 @@
                         <summary aria-label="Мой аккаунт"><img src="/images/avatar-orbit.png" alt="" /></summary>
                         <div class="flyout">
                             <a href="/account/settings">Личный кабинет</a>
-                            <a href="/statistics">Статистика</a>
+                            @if (context.User.IsInRole(Polygon.Data.Auth.AuthRoleSeeder.AdministratorRole))
+                            {
+                                <a href="/statistics">Статистика</a>
+                            }
                             <form method="post" action="/account/logout">
                                 <AntiforgeryToken />
                                 <button type="submit">Выйти</button>

@@ -1,90 +1,92 @@
 ﻿@page "/statistics"
 @using Microsoft.EntityFrameworkCore
 @using Polygon.Data
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Roles = Polygon.Data.Auth.AuthRoleSeeder.AdministratorRole)]
 @inject IDbContextFactory<AppDbContext> DbFactory
 @inject ILogger<Statistics> Logger
 
 <PageTitle>Статистика Polygon</PageTitle>
 
-<h1>Статистика Polygon</h1>
-<p>Данные из PostgreSQL, полученные через LINQ.</p>
+<section class="statistics">
+    <h1>Статистика</h1>
 
-@if (isLoading)
-{
-    <p>Загрузка данных...</p>
-}
-else if (errorMessage is not null)
-{
-    <div class="alert alert-danger">
-        @errorMessage
-    </div>
-}
-else
-{
-    <h3>1. Проекты и владельцы</h3>
+    @if (isLoading)
+    {
+        <p>Загрузка данных...</p>
+    }
+    else if (errorMessage is not null)
+    {
+        <div class="alert alert-danger">
+            @errorMessage
+        </div>
+    }
+    else
+    {
+        <h2>Проекты и владельцы</h2>
 
-    <table class="table">
-        <thead>
-            <tr>
-                <th>Проект</th>
-                <th>Владелец</th>
-                <th>Стадия</th>
-            </tr>
-        </thead>
-        <tbody>
-            @foreach (var item in projectOwners)
-            {
+        <table class="table">
+            <thead>
                 <tr>
-                    <td>@item.Title</td>
-                    <td>@item.OwnerName</td>
-                    <td>@item.Stage</td>
+                    <th>Проект</th>
+                    <th>Владелец</th>
+                    <th>Стадия</th>
                 </tr>
-            }
-        </tbody>
-    </table>
+            </thead>
+            <tbody>
+                @foreach (var item in projectOwners)
+                {
+                    <tr>
+                        <td>@item.Title</td>
+                        <td>@item.OwnerName</td>
+                        <td>@item.Stage</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
 
-    <h3>2. Количество задач по проектам</h3>
+        <h2>Количество задач по проектам</h2>
 
-    <table class="table">
-        <thead>
-            <tr>
-                <th>Проект</th>
-                <th>Количество задач</th>
-            </tr>
-        </thead>
-        <tbody>
-            @foreach (var item in taskCounts)
-            {
+        <table class="table">
+            <thead>
                 <tr>
-                    <td>@item.Title</td>
-                    <td>@item.TaskCount</td>
+                    <th>Проект</th>
+                    <th>Количество задач</th>
                 </tr>
-            }
-        </tbody>
-    </table>
+            </thead>
+            <tbody>
+                @foreach (var item in taskCounts)
+                {
+                    <tr>
+                        <td>@item.Title</td>
+                        <td>@item.TaskCount</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
 
-    <h3>3. Просроченные задачи</h3>
+        <h2>Просроченные задачи</h2>
 
-    <table class="table">
-        <thead>
-            <tr>
-                <th>Задача</th>
-                <th>Проект</th>
-                <th>Дедлайн (UTC)</th>
-            </tr>
-        </thead>
-        <tbody>
-            @foreach (var item in overdueTasks)
-            {
+        <table class="table">
+            <thead>
                 <tr>
-                    <td>@item.Title</td>
-                    <td>@item.ProjectTitle</td>
-                    <td>@item.DueAt.ToString("dd.MM.yyyy HH:mm")</td>
+                    <th>Задача</th>
+                    <th>Проект</th>
+                    <th>Дедлайн (UTC)</th>
                 </tr>
-            }
-        </tbody>
-    </table>
-}
+            </thead>
+            <tbody>
+                @foreach (var item in overdueTasks)
+                {
+                    <tr>
+                        <td>@item.Title</td>
+                        <td>@item.ProjectTitle</td>
+                        <td>@item.DueAt.ToString("dd.MM.yyyy HH:mm")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</section>
 
 @code {
     private bool isLoading = true;

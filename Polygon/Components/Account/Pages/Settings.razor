@@ -40,13 +40,10 @@ else
             <h1>@displayName</h1>
 
             <p class="settings-username">
-                @($"@{login}")
+                @(hasPassword ? (login.Contains('@') ? login : $"@{login}") : "Google")
             </p>
 
-            <span class="settings-role">
-                @roleName
-            </span>
-
+            <a href="/mine">Мои проекты</a>
         </aside>
 
         <!-- Правая часть: настройки -->
@@ -101,18 +98,11 @@ else
                     <ValidationMessage
                         For="@(() => ProfileForm!.DisplayName)" />
 
-                    <label for="profile-login">
-                        Логин
-                    </label>
-
-                    <input id="profile-login"
-                           class="settings-input"
-                           value="@login"
-                           readonly />
-
-                    <p class="settings-hint">
-                        Логин пока нельзя изменить.
-                    </p>
+                    @if (hasPassword)
+                    {
+                        <label for="profile-login">@(login.Contains('@') ? "Email" : "Логин")</label>
+                        <input id="profile-login" class="settings-input" value="@login" readonly />
+                    }
 
                     <button type="submit"
                             class="settings-button">
@@ -123,84 +113,87 @@ else
 
             </section>
 
-            <!-- Настройки безопасности -->
-            <section class="settings-panel" id="security">
+            @if (hasPassword)
+            {
+                <section class="settings-panel" id="security">
 
-                <h2>Безопасность</h2>
+                    <h2>Безопасность</h2>
 
-                <p class="settings-description">
-                    Чтобы изменить пароль,
-                    введите текущий и новый пароль.
-                </p>
+                    <p class="settings-description">
+                        Чтобы изменить пароль,
+                        введите текущий и новый пароль.
+                    </p>
 
-                <EditForm Model="PasswordForm"
-                          FormName="password-settings"
-                          method="post"
-                          OnValidSubmit="ChangePasswordAsync"
-                          class="settings-form">
+                    <EditForm Model="PasswordForm"
+                              FormName="password-settings"
+                              method="post"
+                              OnValidSubmit="ChangePasswordAsync"
+                              class="settings-form">
 
-                    <DataAnnotationsValidator />
+                        <DataAnnotationsValidator />
 
-                    @if (passwordError is not null)
-                    {
-                        <div class="settings-error">
-                            @passwordError
-                        </div>
-                    }
+                        @if (passwordError is not null)
+                        {
+                            <div class="settings-error">
+                                @passwordError
+                            </div>
+                        }
 
-                    <label for="current-password">
-                        Текущий пароль
-                    </label>
+                        <label for="current-password">
+                            Текущий пароль
+                        </label>
 
-                    <InputText id="current-password"
-                               type="password"
-                               class="settings-input"
-                               autocomplete="current-password"
-                               @bind-Value="PasswordForm!.CurrentPassword" />
+                        <InputText id="current-password"
+                                   type="password"
+                                   class="settings-input"
+                                   autocomplete="current-password"
+                                   @bind-Value="PasswordForm!.CurrentPassword" />
 
-                    <ValidationMessage
-                        For="@(() => PasswordForm!.CurrentPassword)" />
+                        <ValidationMessage
+                            For="@(() => PasswordForm!.CurrentPassword)" />
 
-                    <label for="new-password">
-                        Новый пароль
-                    </label>
+                        <label for="new-password">
+                            Новый пароль
+                        </label>
 
-                    <InputText id="new-password"
-                               type="password"
-                               class="settings-input"
-                               autocomplete="new-password"
-                               @bind-Value="PasswordForm!.NewPassword" />
+                        <InputText id="new-password"
+                                   type="password"
+                                   class="settings-input"
+                                   autocomplete="new-password"
+                                   @bind-Value="PasswordForm!.NewPassword" />
 
-                    <ValidationMessage
-                        For="@(() => PasswordForm!.NewPassword)" />
+                        <ValidationMessage
+                            For="@(() => PasswordForm!.NewPassword)" />
 
-                    <label for="confirm-new-password">
-                        Повторите новый пароль
-                    </label>
+                        <label for="confirm-new-password">
+                            Повторите новый пароль
+                        </label>
 
-                    <InputText id="confirm-new-password"
-                               type="password"
-                               class="settings-input"
-                               autocomplete="new-password"
-                               @bind-Value="PasswordForm!.ConfirmPassword" />
+                        <InputText id="confirm-new-password"
+                                   type="password"
+                                   class="settings-input"
+                                   autocomplete="new-password"
+                                   @bind-Value="PasswordForm!.ConfirmPassword" />
 
-                    <ValidationMessage
-                        For="@(() => PasswordForm!.ConfirmPassword)" />
+                        <ValidationMessage
+                            For="@(() => PasswordForm!.ConfirmPassword)" />
 
-                    <button type="submit"
-                            class="settings-button">
-                        Изменить пароль
-                    </button>
+                        <button type="submit"
+                                class="settings-button">
+                            Изменить пароль
+                        </button>
 
-                </EditForm>
+                    </EditForm>
 
-                <p class="settings-hint">
-                    Если вы полностью потеряли доступ к аккаунту,
-                    автоматическое восстановление пока недоступно.
-                    Не используйте один пароль на разных сайтах.
-                </p>
-
-            </section>
+                </section>
+            }
+            else
+            {
+                <section class="settings-panel" id="security">
+                    <h2>Безопасность</h2>
+                    <p class="settings-description">Вход через Google. Пароль можно изменить в аккаунте Google.</p>
+                </section>
+            }
 
         </div>
 
@@ -225,13 +218,14 @@ else
 
     private string login = "";
     private string displayName = "";
-    private string roleName = "Student";
+    private bool hasPassword;
 
     private string? profileError;
     private string? passwordError;
 
     protected override async Task OnInitializedAsync()
     {
+        var editingName = ProfileForm is not null;
         ProfileForm ??= new ProfileInput();
         PasswordForm ??= new PasswordInput();
 
@@ -245,16 +239,7 @@ else
 
         login = user.UserName ?? "";
 
-        if (await UserManager.IsInRoleAsync(
-                user, AuthRoleSeeder.AdministratorRole))
-        {
-            roleName = "Administrator";
-        }
-        else if (await UserManager.IsInRoleAsync(
-                     user, AuthRoleSeeder.ModeratorRole))
-        {
-            roleName = "Moderator";
-        }
+        hasPassword = await UserManager.HasPasswordAsync(user);
 
         await using var db =
             await DbFactory.CreateDbContextAsync();
@@ -265,62 +250,60 @@ else
 
         displayName = profile?.DisplayName ?? login;
 
-        // При GET заполняем форму значением из БД.
-        // При POST сохраняем введённые пользователем данные.
-        if (HttpContext.Request.Method == "GET")
+        // Сохраняем ввод при ошибке в форме имени.
+        if (!editingName)
         {
             ProfileForm.DisplayName = displayName;
         }
     }
 
-    
-private async Task SaveProfileAsync()
-{
-    if (user is null)
+
+    private async Task SaveProfileAsync()
     {
-        return;
-    }
-
-    string newName = ProfileForm!.DisplayName.Trim();
-
-    if (newName.Length is < 2 or > 100)
-    {
-        profileError =
-            "Имя должно содержать от 2 до 100 символов.";
-        return;
-    }
-
-    try
-    {
-        await using var db =
-            await DbFactory.CreateDbContextAsync();
-
-        var profile = await db.Profiles
-            .FirstOrDefaultAsync(p => p.Id == user.Id);
-
-        if (profile is null)
+        if (user is null)
         {
-            profileError = "Профиль не найден.";
             return;
         }
 
-        profile.DisplayName = newName;
+        string newName = ProfileForm!.DisplayName.Trim();
 
-        await db.SaveChangesAsync();
+        if (newName.Length is < 2 or > 100)
+        {
+            profileError =
+                "Имя должно содержать от 2 до 100 символов.";
+            return;
+        }
+
+        try
+        {
+            await using var db =
+                await DbFactory.CreateDbContextAsync();
+
+            var profile = await db.Profiles
+                .FirstOrDefaultAsync(p => p.Id == user.Id);
+
+            if (profile is null)
+            {
+                profileError = "Профиль не найден.";
+                return;
+            }
+
+            profile.DisplayName = newName;
+
+            await db.SaveChangesAsync();
+        }
+        catch (Exception)
+        {
+            profileError =
+                "Не удалось сохранить изменения.";
+            return;
+        }
+
+        // Перенаправление выполняется ПОСЛЕ try/catch.
+        Navigation.NavigateTo(
+            "/account/settings?saved=profile",
+            forceLoad: true);
     }
-    catch (Exception)
-    {
-        profileError =
-            "Не удалось сохранить изменения.";
-        return;
-    }
-
-    // Перенаправление выполняется ПОСЛЕ try/catch.
-    Navigation.NavigateTo(
-        "/account/settings?saved=profile",
-        forceLoad: true);
-}
-
 
     private async Task ChangePasswordAsync()
     {

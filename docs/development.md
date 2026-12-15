@@ -31,3 +31,22 @@ dotnet run --launch-profile https
 Миграция `ProjectGallery` добавляет обложки, ссылки, новости, подписки и жетоны. Для существующей базы достаточно применить миграции. Ранее созданные работы остаются доступны с текстовыми карточками.
 
 При первом запуске на пустой базе в Development создаются 12 демонстрационных проектов. Их обложки лежат в `Polygon/Data/Demo` и копируются в каталог сборки для локального запуска. Фотографии взяты с [Unsplash](https://unsplash.com/license). Исходные изображения — [cosmos](https://images.unsplash.com/photo-1446776811953-b23d57bd21aa), [botany](https://images.unsplash.com/photo-1416879595882-3373a0480b5b), [robot](https://images.unsplash.com/photo-1485827404703-89b55fcc595e), [ceramics](https://images.unsplash.com/photo-1493106641515-6b5631de4bb9), [sound](https://images.unsplash.com/photo-1511379938547-c1f69419868d), [zine](https://images.unsplash.com/photo-1543002588-bfa74002ed7e), [trail](https://images.unsplash.com/photo-1470770841072-f978cf4d019e), [planner](https://images.unsplash.com/photo-1497366754035-f200968a6e72), [sport](https://images.unsplash.com/photo-1546519638-68e109498ffc), [screen](https://images.unsplash.com/photo-1485846234645-a62644f84728), [arch](https://images.unsplash.com/photo-1487958449943-2429e8be8625), [waves](https://images.unsplash.com/photo-1500375592092-40eb2168fd21). Лицензия шрифта Manrope находится в [каталоге шрифтов](../Polygon/wwwroot/fonts/Manrope-LICENSE.txt).
+
+## Авторизация
+
+Локальная регистрация принимает логин или адрес электронной почты. В обоих случаях это имя для входа с паролем. Письма пока не отправляются, адрес остаётся неподтверждённым. У обычных пользователей роль `Student`. Доступ к `/statistics` и пункту меню есть только у `Administrator`. Роли хранятся в базе Identity, назначение через интерфейс не предусмотрено. Пароль обрабатывает ASP.NET Core Identity, в базе хранится его хеш.
+
+### Вход через Google
+
+Создайте OAuth-клиент типа Web application в [Google Cloud](https://console.cloud.google.com/auth/clients). Укажите разрешённый адрес возврата для каждого окружения. Для профиля `https` из репозитория это `https://localhost:7014/signin-google`. Если порт отличается, замените его. Для опубликованного сайта укажите его HTTPS-домен с тем же путём.
+
+Из каталога `Polygon/` задайте два значения через локальное хранилище .NET и перезапустите приложение.
+
+```sh
+dotnet user-secrets set "Authentication:Google:ClientId" "YOUR_CLIENT_ID"
+dotnet user-secrets set "Authentication:Google:ClientSecret" "YOUR_CLIENT_SECRET"
+```
+
+При развёртывании задайте эти параметры через секреты хостинга. Имена переменных окружения — `Authentication__Google__ClientId` и `Authentication__Google__ClientSecret`. Кнопка «Продолжить с Google» появляется на страницах регистрации и входа только при наличии обоих параметров.
+
+Первый успешный вход создаёт обычного пользователя и профиль. Следующие входы используют привязку Identity к идентификатору Google. Совпадение почты с локальным аккаунтом не объединяет профили. Для проверки откройте защищённую страницу, войдите через Google, проверьте возврат на исходную страницу и повторно войдите тем же аккаунтом. [Настройка Google в ASP.NET Core](https://learn.microsoft.com/en-us/aspnet/core/security/authentication/social/google-logins?view=aspnetcore-10.0)

@@ -14,7 +14,9 @@
 <PageTitle>Регистрация — Polygon</PageTitle>
 
 <AuthPageShell Title="Создать аккаунт"
-               Subtitle="Логин понадобится для входа. На сайте будет видно ваше имя.">
+               Subtitle="На сайте будет видно ваше отображаемое имя.">
+
+    <GoogleSignIn ReturnUrl="@ReturnUrl" />
 
     <EditForm Model="Input"
               FormName="register"
@@ -61,7 +63,7 @@
         <div class="account-field">
 
             <label for="register-login">
-                Логин
+                Логин или email
             </label>
 
             <div class="account-input-wrap">
@@ -76,7 +78,7 @@
                 <InputText id="register-login"
                            class="account-input"
                            autocomplete="username"
-                           placeholder="Например, alex_polygon"
+                           placeholder="alex_polygon или alex@example.org"
                            @bind-Value="Input!.Login" />
             </div>
 
@@ -149,7 +151,7 @@
     <div class="account-form-footer">
         Уже есть аккаунт?
         <a class="account-link"
-           href="/account/login">
+           href="@AccountLinks.WithReturn("/account/login", ReturnUrl)">
             Войти
         </a>
     </div>
@@ -157,6 +159,7 @@
 </AuthPageShell>
 
 @code {
+    [SupplyParameterFromQuery] public string? ReturnUrl { get; set; }
     private string? errorMessage;
 
     [SupplyParameterFromForm(FormName = "register")]
@@ -183,7 +186,7 @@
         }
 
         Navigation.NavigateTo(
-            "/account/registration-success",
+            AccountLinks.WithReturn("/account/registration-success", ReturnUrl),
             forceLoad: true);
     }
 
@@ -194,12 +197,7 @@
         public string DisplayName { get; set; } = "";
 
         [Required(ErrorMessage = "Введите логин.")]
-        [RegularExpression(
-            @"^[a-zA-Z][a-zA-Z0-9._-]{2,29}$",
-            ErrorMessage =
-                "От 3 до 30 символов. " +
-                "Начните с латинской буквы; " +
-                "допустимы цифры, точка, дефис и _.")]
+        [StringLength(254, ErrorMessage = "Максимум 254 символа.")]
         public string Login { get; set; } = "";
 
         [Required(ErrorMessage = "Введите пароль.")]

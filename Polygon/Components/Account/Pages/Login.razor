@@ -18,6 +18,12 @@
 <AuthPageShell Title="Вход в Polygon"
                Subtitle="Введите логин и пароль.">
 
+    @if (GoogleError)
+    {
+        <p role="alert" class="register-error">Не удалось войти через Google. Попробуйте ещё раз или используйте логин и пароль.</p>
+    }
+    <GoogleSignIn ReturnUrl="@ReturnUrl" />
+
     <EditForm Model="Input"
               FormName="login"
               method="post"
@@ -37,7 +43,7 @@
         <div class="account-field">
 
             <label for="login-username">
-                Логин
+                Логин или email
             </label>
 
             <div class="account-input-wrap">
@@ -52,7 +58,7 @@
                 <InputText id="login-username"
                            class="account-input"
                            autocomplete="username"
-                           placeholder="Введите логин"
+                           placeholder="Введите логин или email"
                            @bind-Value="Input!.Login" />
             </div>
 
@@ -110,7 +116,7 @@
         Нет аккаунта?
 
         <a class="account-link"
-           href="/account/register">
+           href="@AccountLinks.WithReturn("/account/register", ReturnUrl)">
             Создать аккаунт
         </a>
     </div>
@@ -120,6 +126,7 @@
 @code {
     [SupplyParameterFromQuery(Name = "returnUrl")]
     public string? ReturnUrl { get; set; }
+    [SupplyParameterFromQuery] public bool GoogleError { get; set; }
     private string? errorMessage;
 
     [SupplyParameterFromForm(FormName = "login")]
@@ -145,8 +152,7 @@
             // Полная загрузка обновит состояние
             // авторизации во всём приложении.
             Navigation.NavigateTo(
-                ReturnUrl is not null && Microsoft.AspNetCore.Http.HttpResults.RedirectHttpResult.IsLocalUrl(ReturnUrl)
-                    ? ReturnUrl : "/projects",
+                AccountLinks.Destination(ReturnUrl),
                 forceLoad: true);
 
             return;

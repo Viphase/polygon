@@ -31,30 +31,44 @@ public sealed class AccountRegistrationService(
                 "Имя должно содержать от 2 до 100 символов.");
         }
 
-        if (!Regex.IsMatch(
-                login,
-                @"^[a-zA-Z][a-zA-Z0-9._-]{2,29}$"))
+        bool emailLogin = login.Contains('@');
+        if (emailLogin)
         {
-            return new(false,
-                "Логин должен содержать от 3 до 30 " +
-                "символов, начинаться с латинской буквы " +
-                "и использовать только буквы, цифры, " +
-                "точку, дефис или подчёркивание.");
+            if (login.Length > 254 || !new System.ComponentModel.DataAnnotations.EmailAddressAttribute().IsValid(login))
+                return new(false, "Проверьте адрес электронной почты.");
+        }
+        else if (!Regex.IsMatch(login, @"^[a-zA-Z][a-zA-Z0-9._-]{2,29}$"))
+        {
+            return new(false, "Введите email или логин из 3–30 символов, начиная с латинской буквы.");
         }
 
+        var user = new ApplicationUser { UserName = login, Email = emailLogin ? login : null };
+        return await CreateAsync(user, displayName, password, null);
+    }
+
+    public Task<RegistrationResult> RegisterGoogleAsync(ExternalLoginInfo info)
+    {
         var user = new ApplicationUser
         {
-            UserName = login,
-            Email = null
+            UserName = "google-" + Guid.NewGuid().ToString("N"),
+            Email = info.Principal.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value
         };
+        var name = info.Principal.Identity?.Name?.Trim();
+        if (name is null || name.Length is < 2 or > 100) name = "Участник Polygon";
+        return CreateAsync(user, name, null, info);
+    }
 
+    private async Task<RegistrationResult> CreateAsync(
+        ApplicationUser user, string displayName, string? password, ExternalLoginInfo? external)
+    {
         IdentityResult createResult;
 
         // 1. Создаём аккаунт.
         try
         {
-            createResult =
-                await userManager.CreateAsync(user, password);
+            createResult = password is null
+                ? await userManager.CreateAsync(user)
+                : await userManager.CreateAsync(user, password);
         }
         catch (Exception ex)
         {
@@ -79,6 +93,13 @@ public sealed class AccountRegistrationService(
         // 2. Назначаем Student и создаём профиль.
         try
         {
+            if (external is not null)
+            {
+                var linked = await userManager.AddLoginAsync(user, external);
+                if (!linked.Succeeded)
+                    throw new InvalidOperationException("Не удалось привязать вход через Google.");
+            }
+
             var roleResult = await userManager.AddToRoleAsync(
                 user, AuthRoleSeeder.StudentRole);
 
