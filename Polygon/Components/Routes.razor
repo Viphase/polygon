@@ -1,4 +1,5 @@
-﻿
+@inject NavigationManager Navigation
+
 @using Microsoft.AspNetCore.Components.Authorization
 
 <Router AppAssembly="typeof(Program).Assembly"
@@ -20,7 +21,7 @@
                     </p>
 
                     <a class="btn btn-primary"
-                       href="/account/login">
+                       href="/account/login?returnUrl=@Uri.EscapeDataString(new Uri(Navigation.Uri).PathAndQuery)">
                         Войти
                     </a>
 

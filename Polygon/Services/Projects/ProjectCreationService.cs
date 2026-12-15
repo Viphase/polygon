@@ -45,6 +45,19 @@ public sealed class ProjectCreationService(
             helpNeeded = null;
         }
 
+        string? website = input.Website?.Trim();
+        if (string.IsNullOrEmpty(website)) website = null;
+        if (website is not null && (website.Length > 2048 ||
+            !Uri.TryCreate(website, UriKind.Absolute, out var url) || url.Scheme != Uri.UriSchemeHttps))
+            return new(false, ErrorMessage: "Укажите полную ссылку с https://.");
+
+        if (!Enum.IsDefined(input.Stage))
+            return new(false, ErrorMessage: "Выберите этап проекта.");
+
+        if (input.Cover is { } bytes &&
+            (bytes.Length > 2_000_000 || bytes is not [0xff, 0xd8, 0xff, ..]))
+            return new(false, ErrorMessage: "Не удалось прочитать обложку.");
+
         if (ownerId == Guid.Empty)
         {
             return new(false, ErrorMessage:
@@ -78,7 +91,10 @@ public sealed class ProjectCreationService(
                 Title = title,
                 Description = description,
                 HelpNeeded = helpNeeded,
-                Stage = ProjectStage.Idea,
+                Stage = input.Stage,
+                CompletedAt = input.Stage == ProjectStage.Completed ? now : null,
+                Cover = input.Cover,
+                Website = website,
                 CreatedAt = now,
                 UpdatedAt = now,
                 IsHidden = false

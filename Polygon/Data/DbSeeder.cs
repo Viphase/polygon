@@ -21,6 +21,9 @@ public static class DbSeeder
 
         var now = DateTime.UtcNow;
 
+        static byte[] Cover(string file) =>
+            File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Data", "Demo", file + ".jpg"));
+
         // 1. Profiles
         var alina = new Profile
         {
@@ -45,6 +48,7 @@ public static class DbSeeder
         {
             OwnerId = alina.Id,
             Title = "Школьный планировщик",
+            Cover = Cover("planner"),
             Description = "Удобный сервис для домашних заданий и расписания.",
             Stage = ProjectStage.InProgress,
             HelpNeeded = "Нужна помощь с тестированием интерфейса.",
@@ -56,6 +60,7 @@ public static class DbSeeder
         {
             OwnerId = vera.Id,
             Title = "Эко-карта кампуса",
+            Cover = Cover("botany"),
             Description = "Интерактивная карта экологических объектов школы.",
             Stage = ProjectStage.Idea,
             HelpNeeded = "Нужны разработчики и исследователи.",
@@ -115,6 +120,32 @@ public static class DbSeeder
                 DueAt = now.AddDays(7)
             }
         };
+
+        void AddDemo(string image, string title, string description, Profile owner,
+            int hours, ProjectStage stage, string? help = null)
+        {
+            var created = now.AddHours(-hours);
+            var project = new Project
+            {
+                Title = title, Description = description, Cover = Cover(image),
+                OwnerId = owner.Id, HelpNeeded = help, Stage = stage,
+                CreatedAt = created, UpdatedAt = created,
+                CompletedAt = stage == ProjectStage.Completed ? created : null
+            };
+            project.Members.Add(new ProjectMember { ProfileId = owner.Id, TeamRole = "Owner", JoinedAt = created });
+            db.Projects.Add(project);
+        }
+
+        AddDemo("cosmos", "Орбита", "Собираем снимки Земли со спутников в интерактивный атлас ночных городов.", maxim, 1, ProjectStage.InProgress, "Ищем разработчика карты");
+        AddDemo("ceramics", "Из глины", "Керамика школьной мастерской. Изучаем, как обжиг меняет форму и цвет глазури.", alina, 3, ProjectStage.Completed);
+        AddDemo("sport", "После звонка", "Короткий фильм о том, чем живёт школьная баскетбольная команда между матчами.", vera, 4, ProjectStage.InProgress, "Нужен оператор");
+        AddDemo("arch", "Тихие места", "Гид по местам кампуса, где удобно заниматься одному или небольшой группой.", alina, 6, ProjectStage.Testing);
+        AddDemo("sound", "Частота", "Записываем шумы кампуса и делаем из них музыку. Первый трек посвятили переменам.", maxim, 11, ProjectStage.InProgress);
+        AddDemo("trail", "За перевалом", "Маршруты походов с картами, заметками и советами для первой экспедиции.", vera, 16, ProjectStage.Testing, "Ищем тестеров");
+        AddDemo("robot", "Робот-гид", "Учимся распознавать голосовые команды в шумных коридорах.", maxim, 20, ProjectStage.InProgress);
+        AddDemo("zine", "Поля", "Независимый журнал рассказов, иллюстраций и эссе учеников.", alina, 26, ProjectStage.InProgress, "Приглашаем иллюстраторов");
+        AddDemo("waves", "Волна", "Модель движения воды для экспериментов на уроках физики.", vera, 46, ProjectStage.Idea);
+        AddDemo("screen", "Киноклуб", "Выбираем фильмы для пятничных показов и собираем рецензии зрителей.", maxim, 72, ProjectStage.InProgress);
 
         db.Profiles.AddRange(alina, maxim, vera);
         db.Projects.AddRange(planner, ecoMap);

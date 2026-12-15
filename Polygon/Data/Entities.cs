@@ -50,6 +50,10 @@ public class Project
     public ProjectStage Stage { get; set; }
         = ProjectStage.Idea;
 
+    public byte[]? Cover { get; set; }
+    [MaxLength(2048)]
+    public string? Website { get; set; }
+
     public string? HelpNeeded { get; set; }
 
     public DateTime CreatedAt { get; set; }
@@ -267,4 +271,23 @@ public class Report
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime? ReviewedAt { get; set; }
+}
+
+public class ProjectInterest
+{
+    public Guid ProjectId { get; set; }
+    public Guid ProfileId { get; set; }
+    public bool Supported { get; set; }
+    public bool Following { get; set; }
+}
+
+public class ProjectUpdate
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid ProjectId { get; set; }
+    public Guid AuthorId { get; set; }
+    public Profile Author { get; set; } = null!;
+    public string Body { get; set; } = "";
+    public ProjectStage Stage { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }

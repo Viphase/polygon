@@ -1,243 +1,44 @@
-﻿
 @inherits LayoutComponentBase
 
-@using Microsoft.AspNetCore.Components.Authorization
-@using Microsoft.AspNetCore.Components.Routing
-@using Microsoft.AspNetCore.Components.Forms
-
-@inject NavigationManager Navigation
-
-<div class="polygon-shell">
-
-    <!-- ========================================
-         ВЕРХНЯЯ ПАНЕЛЬ POLYGON
-         ======================================== -->
-
-    <header class="polygon-header">
-
-        <div class="header-inner">
-
-            <!-- Логотип Polygon -->
-            <NavLink class="brand"
-                     href=""
-                     Match="NavLinkMatch.All">
-
-                <img src="/images/polygon_logo.svg"
-                     alt="Polygon"
-                     class="brand-logo" />
-
-            </NavLink>
-
-            <!-- Центральная навигация -->
-            <nav class="header-nav"
-                 aria-label="Основная навигация">
-
-                <!-- Главная -->
-                <NavLink class="@(IsAccountPage ? "header-link active" : "header-link")"
-                         href=""
-                         Match="NavLinkMatch.All">
-
-                    Главная
-
-                </NavLink>
-
-                <!-- Лента проектов -->
-                <NavLink class="header-link"
-                         href="projects">
-
-                    Проекты
-
-                </NavLink>
-
-                <!-- Статистика -->
-                <NavLink class="header-link"
-                         href="statistics">
-
-                    Статистика
-
-                </NavLink>
-
-            </nav>
-
-            <!-- ========================================
-                 ПРАВАЯ ЧАСТЬ ВЕРХНЕЙ ПАНЕЛИ
-                 ======================================== -->
-
-            <div class="header-account">
-
-                <AuthorizeView>
-
-                    <!-- Пользователь авторизован -->
-                    <Authorized>
-
-                        <details class="account-menu">
-
-                            <!-- Аватар и стрелка -->
-                            <summary class="account-menu-trigger"
-                                     aria-label="Открыть меню аккаунта">
-
-                                <img src="/images/avatar-orbit.png"
-                                     alt="Аватар пользователя"
-                                     class="header-avatar" />
-
-                                <svg class="account-chevron"
-                                     viewBox="0 0 24 24"
-                                     aria-hidden="true">
-
-                                    <path d="m6 9 6 6 6-6" />
-
-                                </svg>
-
-                            </summary>
-
-                            <!-- Выпадающий список -->
-                            <div class="account-dropdown">
-
-                                <!-- Заголовок меню -->
-                                <div class="account-dropdown-heading">
-
-                                    <strong>Мой аккаунт</strong>
-
-                                    <span>Polygon</span>
-
-                                </div>
-
-                                <!-- Личный кабинет -->
-                                <a href="/account/settings">
-
-                                    Личный кабинет
-
-                                </a>
-
-                                <!-- Настройки -->
-                                <a href="/account/settings#security">
-
-                                    Настройки
-
-                                </a>
-
-                                <div class="account-dropdown-divider">
-                                </div>
-
-                                <!-- Выход подключим позднее -->
-                                
-                                <form method="post"
-                                    action="/account/logout">
-
+<header class="site-header">
+    <div class="frame header-inner">
+        <a href="/" class="wordmark" aria-label="Polygon — проекты">
+            <img src="/images/mark.svg" width="36" height="40" alt="" />polygon
+        </a>
+        <nav class="site-nav" aria-label="Разделы">
+            <NavLink href="/projects" Match="NavLinkMatch.All">Проекты</NavLink>
+            <NavLink href="/following">Подписки</NavLink>
+            <NavLink href="/mine">Мои проекты</NavLink>
+        </nav>
+        <div class="tools">
+            <button type="button" class="icon-btn theme-toggle" aria-label="Сменить тему" title="Сменить тему">
+                <svg class="moon" viewBox="0 0 24 24"><path d="M20.5 14A9 9 0 0 1 10 3.5 9 9 0 1 0 20.5 14Z"/></svg>
+                <svg class="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+            </button>
+            <a class="action create" href="/projects/create" aria-label="Создать проект">
+                <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>Создать проект</span>
+            </a>
+            <AuthorizeView>
+                <Authorized>
+                    <details class="profile-menu">
+                        <summary aria-label="Мой аккаунт"><img src="/images/avatar-orbit.png" alt="" /></summary>
+                        <div class="flyout">
+                            <a href="/account/settings">Личный кабинет</a>
+                            <a href="/statistics">Статистика</a>
+                            <form method="post" action="/account/logout">
                                 <AntiforgeryToken />
-
-                                <button type="submit"
-                                    class="account-logout-button">
-                                                Выйти
-                                </button>
-
-                                </form>
-
-
-                            </div>
-
-                        </details>
-
-                    </Authorized>
-
-                    <!-- Пользователь НЕ авторизован -->
-                    <NotAuthorized>
-
-                        <div class="guest-actions">
-
-                            <!-- Кнопка входа -->
-                            <a class="header-login-button"
-                               href="/account/login">
-
-                                Войти
-
-                            </a>
-
-                            <!-- Кнопка регистрации -->
-                            <a class="header-register-button"
-                               href="/account/register">
-
-                                Регистрация
-
-                            </a>
-
+                                <button type="submit">Выйти</button>
+                            </form>
                         </div>
-
-                    </NotAuthorized>
-
-                </AuthorizeView>
-
-            </div>
-
+                    </details>
+                </Authorized>
+                <NotAuthorized><a class="login" href="/account/login">Войти</a></NotAuthorized>
+            </AuthorizeView>
         </div>
-
-    </header>
-
-    <!-- ========================================
-         ОСНОВНОЕ СОДЕРЖИМОЕ
-         ======================================== -->
-
-    <main class="polygon-main">
-
-        <div class="content-container">
-
-            @Body
-
-        </div>
-
-    </main>
-
-    <!-- ========================================
-         ПОДВАЛ САЙТА
-         ======================================== -->
-
-    <footer class="polygon-footer">
-
-        <div class="footer-inner">
-
-            <span>
-                Polygon · Школьные проекты
-            </span>
-
-            <span>
-                Создавай. Обсуждай. Завершай.
-            </span>
-
-        </div>
-
-    </footer>
-
-</div>
-
-<!-- ========================================
-     СТАНДАРТНОЕ УВЕДОМЛЕНИЕ BLAZOR
-     ======================================== -->
-
+    </div>
+</header>
+<main class="frame">@Body</main>
 <div id="blazor-error-ui" data-nosnippet>
-
-    An unhandled error has occurred.
-
-    <a href="." class="reload">
-
-        Reload
-
-    </a>
-
-    <span class="dismiss">
-        🗙
-    </span>
-
+    Соединение прервано. <a href="." class="reload">Обновить</a>
+    <button class="dismiss" aria-label="Закрыть">×</button>
 </div>
-
-@code {
-
-    // Проверяем, находится ли пользователь
-    // на странице авторизации.
-
-    private bool IsAccountPage =>
-        Navigation.ToBaseRelativePath(Navigation.Uri)
-            .StartsWith(
-                "account/",
-                StringComparison.OrdinalIgnoreCase);
-
-}

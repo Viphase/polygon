@@ -5,6 +5,10 @@ namespace Polygon.Services.Projects;
 
 public sealed class CreateProjectInput
 {
+    public byte[]? Cover { get; set; }
+    public string? Website { get; set; }
+    public Polygon.Data.ProjectStage Stage { get; set; }
+
     [Required(
         ErrorMessage = "Введите название проекта.")]
     [StringLength(

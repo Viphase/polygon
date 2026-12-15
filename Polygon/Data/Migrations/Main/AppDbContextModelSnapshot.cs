@@ -17,7 +17,7 @@ namespace Polygon.Data.Migrations.Main
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.4")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -222,6 +222,10 @@ namespace Polygon.Data.Migrations.Main
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("completed_at");
 
+                    b.Property<byte[]>("Cover")
+                        .HasColumnType("bytea")
+                        .HasColumnName("cover");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -259,6 +263,11 @@ namespace Polygon.Data.Migrations.Main
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
 
+                    b.Property<string>("Website")
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)")
+                        .HasColumnName("website");
+
                     b.HasKey("Id")
                         .HasName("pk_projects");
 
@@ -272,6 +281,33 @@ namespace Polygon.Data.Migrations.Main
                         .HasDatabaseName("ix_projects_stage");
 
                     b.ToTable("projects", (string)null);
+                });
+
+            modelBuilder.Entity("Polygon.Data.ProjectInterest", b =>
+                {
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<Guid>("ProfileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("profile_id");
+
+                    b.Property<bool>("Following")
+                        .HasColumnType("boolean")
+                        .HasColumnName("following");
+
+                    b.Property<bool>("Supported")
+                        .HasColumnType("boolean")
+                        .HasColumnName("supported");
+
+                    b.HasKey("ProjectId", "ProfileId")
+                        .HasName("pk_project_interests");
+
+                    b.HasIndex("ProfileId")
+                        .HasDatabaseName("ix_project_interests_profile_id");
+
+                    b.ToTable("project_interests", (string)null);
                 });
 
             modelBuilder.Entity("Polygon.Data.ProjectMember", b =>
@@ -379,6 +415,48 @@ namespace Polygon.Data.Migrations.Main
                         {
                             t.HasCheckConstraint("ck_tasks_due_at", "due_at >= created_at");
                         });
+                });
+
+            modelBuilder.Entity("Polygon.Data.ProjectUpdate", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AuthorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("author_id");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("body");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<string>("Stage")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("stage");
+
+                    b.HasKey("Id")
+                        .HasName("pk_project_updates");
+
+                    b.HasIndex("AuthorId")
+                        .HasDatabaseName("ix_project_updates_author_id");
+
+                    b.HasIndex("ProjectId", "CreatedAt")
+                        .HasDatabaseName("ix_project_updates_project_id_created_at");
+
+                    b.ToTable("project_updates", (string)null);
                 });
 
             modelBuilder.Entity("Polygon.Data.RecruitmentTag", b =>
@@ -595,6 +673,23 @@ namespace Polygon.Data.Migrations.Main
                     b.Navigation("Owner");
                 });
 
+            modelBuilder.Entity("Polygon.Data.ProjectInterest", b =>
+                {
+                    b.HasOne("Polygon.Data.Profile", null)
+                        .WithMany()
+                        .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_project_interests_profiles_profile_id");
+
+                    b.HasOne("Polygon.Data.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_project_interests_projects_project_id");
+                });
+
             modelBuilder.Entity("Polygon.Data.ProjectMember", b =>
                 {
                     b.HasOne("Polygon.Data.Profile", "Profile")
@@ -663,6 +758,25 @@ namespace Polygon.Data.Migrations.Main
                     b.Navigation("AssigneeMembership");
 
                     b.Navigation("Project");
+                });
+
+            modelBuilder.Entity("Polygon.Data.ProjectUpdate", b =>
+                {
+                    b.HasOne("Polygon.Data.Profile", "Author")
+                        .WithMany()
+                        .HasForeignKey("AuthorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_project_updates_profiles_author_id");
+
+                    b.HasOne("Polygon.Data.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_project_updates_projects_project_id");
+
+                    b.Navigation("Author");
                 });
 
             modelBuilder.Entity("Polygon.Data.Reminder", b =>

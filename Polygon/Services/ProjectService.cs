@@ -1,102 +1,153 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using Polygon.Data;
 
 namespace Polygon.Services;
 
-public sealed record ProjectFeedItem(
-    Guid Id,
-    string Title,
-    string Description,
-    ProjectStage Stage,
-    string OwnerName,
-    string? HelpNeeded,
-    DateTime CreatedAt,
-    int MemberCount,
-    int FeedbackCount,
-    int LikeCount);
+public sealed record ProjectFeedItem
+{
+    public required Guid Id { get; init; }
+    public required string Title { get; init; }
+    public required string Description { get; init; }
+    public required ProjectStage Stage { get; init; }
+    public required string OwnerName { get; init; }
+    public required string? HelpNeeded { get; init; }
+    public required DateTime CreatedAt { get; init; }
+    public required DateTime UpdatedAt { get; init; }
+    public required string? LatestNews { get; init; }
+    public required bool HasCover { get; init; }
+    public required string? Website { get; init; }
+    public required int FeedbackCount { get; init; }
+    public required int SupportCount { get; init; }
+    public required bool Supported { get; init; }
+    public required bool Following { get; init; }
+    public required bool CanEdit { get; init; }
+}
+
+public sealed record ProjectMessage(string Author, string Body, DateTime CreatedAt, ProjectStage? Stage = null);
 
 public sealed record ProjectDetailsDto(
-    Guid Id,
-    string Title,
-    string Description,
-    ProjectStage Stage,
-    string OwnerName,
-    string? HelpNeeded,
-    DateTime CreatedAt,
-    int MemberCount,
-    int TaskCount,
-    int FeedbackCount);
+    ProjectFeedItem Project, List<string> Members, int TaskCount, int CompletedTasks,
+    List<ProjectMessage> Updates, List<ProjectMessage> Comments);
 
 public sealed class ProjectService(
-    IDbContextFactory<AppDbContext> dbFactory)
+    IDbContextFactory<AppDbContext> dbFactory, CurrentAccountService account)
 {
+    private static IQueryable<ProjectFeedItem> Cards(AppDbContext db, Guid? viewer)
+    {
+        return db.Projects.AsNoTracking().Where(p => !p.IsHidden)
+            .Select(p => new ProjectFeedItem
+            {
+                Id = p.Id,
+                Title = p.Title,
+                Description = p.Description,
+                Stage = p.Stage,
+                OwnerName = p.Owner.DisplayName,
+                HelpNeeded = p.HelpNeeded,
+                CreatedAt = p.CreatedAt,
+                UpdatedAt = p.UpdatedAt,
+                LatestNews = db.Updates.Where(u => u.ProjectId == p.Id)
+                    .OrderByDescending(u => u.CreatedAt).Select(u => u.Body).FirstOrDefault(),
+                HasCover = p.Cover != null,
+                Website = p.Website,
+                FeedbackCount = db.Feedbacks.Count(f => f.ProjectId == p.Id && !f.IsHidden),
+                SupportCount = db.Interests.Count(i => i.ProjectId == p.Id && i.Supported),
+                Supported = db.Interests.Any(i => i.ProjectId == p.Id && i.ProfileId == viewer && i.Supported),
+                Following = db.Interests.Any(i => i.ProjectId == p.Id && i.ProfileId == viewer && i.Following),
+                CanEdit = p.OwnerId == viewer || p.Members.Any(m => m.ProfileId == viewer),
+            });
+    }
+
     public async Task<List<ProjectFeedItem>> GetProjectsAsync(
-        string? searchText,
-        ProjectStage? stage,
-        bool onlyWithHelp)
+        string? searchText, ProjectStage? stage, bool onlyWithHelp, bool following = false,
+        bool mine = false, int limit = 24)
     {
         await using var db = await dbFactory.CreateDbContextAsync();
-
-        IQueryable<Project> query = db.Projects
-            .AsNoTracking()
-            .Where(p => !p.IsHidden);
-
+        var query = Cards(db, await account.GetUserIdAsync());
         if (!string.IsNullOrWhiteSpace(searchText))
         {
             string pattern = $"%{searchText.Trim()}%";
-
-            query = query.Where(p =>
-                EF.Functions.ILike(p.Title, pattern) ||
-                EF.Functions.ILike(p.Description, pattern));
+            query = query.Where(p => EF.Functions.ILike(p.Title, pattern)
+                || EF.Functions.ILike(p.Description, pattern)
+                || EF.Functions.ILike(p.OwnerName, pattern)
+                || (p.HelpNeeded != null && EF.Functions.ILike(p.HelpNeeded, pattern)));
         }
+        if (stage.HasValue) query = query.Where(p => p.Stage == stage);
+        if (onlyWithHelp) query = query.Where(p => p.HelpNeeded != null && p.HelpNeeded != "");
+        if (following) query = query.Where(p => p.Following);
+        if (mine) query = query.Where(p => p.CanEdit);
 
-        if (stage.HasValue)
-        {
-            query = query.Where(p => p.Stage == stage.Value);
-        }
-
-        if (onlyWithHelp)
-        {
-            query = query.Where(p =>
-                p.HelpNeeded != null && p.HelpNeeded != "");
-        }
-
-        return await query
-            .OrderByDescending(p => p.CreatedAt)
-            .Select(p => new ProjectFeedItem(
-                p.Id,
-                p.Title,
-                p.Description,
-                p.Stage,
-                p.Owner.DisplayName,
-                p.HelpNeeded,
-                p.CreatedAt,
-                p.Members.Count,
-                db.Feedbacks.Count(f => f.ProjectId == p.Id),
-                0 // Пока лайки не храним в БД
-            ))
-            .ToListAsync();
+        var ordered = following ? query.OrderByDescending(p => p.UpdatedAt) : query.OrderByDescending(p => p.CreatedAt);
+        return await ordered.ThenBy(p => p.Id)
+            .Take(limit).ToListAsync();
     }
 
     public async Task<ProjectDetailsDto?> GetProjectAsync(Guid id)
     {
         await using var db = await dbFactory.CreateDbContextAsync();
+        var card = await Cards(db, await account.GetUserIdAsync()).SingleOrDefaultAsync(p => p.Id == id);
+        if (card is null) return null;
 
-        return await db.Projects
-            .AsNoTracking()
-            .Where(p => p.Id == id && !p.IsHidden)
-            .Select(p => new ProjectDetailsDto(
-                p.Id,
-                p.Title,
-                p.Description,
-                p.Stage,
-                p.Owner.DisplayName,
-                p.HelpNeeded,
-                p.CreatedAt,
-                p.Members.Count,
-                p.Tasks.Count,
-                db.Feedbacks.Count(f => f.ProjectId == p.Id)))
-            .FirstOrDefaultAsync();
+        var members = await db.ProjectMembers.Where(m => m.ProjectId == id)
+            .OrderBy(m => m.JoinedAt).Select(m => m.Profile.DisplayName).ToListAsync();
+        var tasks = await db.Tasks.Where(t => t.ProjectId == id)
+            .Select(t => t.CompletedAt != null).ToListAsync();
+        var updates = await db.Updates.Where(u => u.ProjectId == id)
+            .OrderByDescending(u => u.CreatedAt)
+            .Select(u => new ProjectMessage(u.Author.DisplayName, u.Body, u.CreatedAt, u.Stage)).ToListAsync();
+        var comments = await db.Feedbacks.Where(f => f.ProjectId == id && !f.IsHidden)
+            .OrderByDescending(f => f.CreatedAt)
+            .Select(f => new ProjectMessage(f.Author.DisplayName, f.Body, f.CreatedAt, null)).ToListAsync();
+        return new(card, members, tasks.Count, tasks.Count(done => done), updates, comments);
+    }
+
+    public async Task SetInterestAsync(Guid projectId, bool? supported = null, bool? following = null)
+    {
+        var viewer = await account.RequireUserIdAsync();
+        await using var db = await dbFactory.CreateDbContextAsync();
+        // Atomic upsert keeps a simultaneous subscription and reaction independent.
+        int rows = await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO project_interests (project_id, profile_id, supported, following)
+            SELECT id, {viewer}, {supported ?? false}, {following ?? false}
+            FROM projects WHERE id = {projectId} AND NOT is_hidden
+            ON CONFLICT (project_id, profile_id) DO UPDATE SET
+                supported = COALESCE({supported}::boolean, project_interests.supported),
+                following = COALESCE({following}::boolean, project_interests.following)
+            """);
+        if (rows == 0) throw new InvalidOperationException("Проект недоступен.");
+    }
+
+    public async Task CommentAsync(Guid id, string body, Guid operationId)
+    {
+        var viewer = await account.RequireUserIdAsync();
+        await using var db = await dbFactory.CreateDbContextAsync();
+        if (body.Trim().Length is < 1 or > 2000 ||
+            !await db.Projects.AnyAsync(p => p.Id == id && !p.IsHidden))
+            throw new InvalidOperationException("Проверьте текст отзыва и доступность проекта.");
+        if (await db.Feedbacks.AnyAsync(f => f.Id == operationId && f.AuthorId == viewer)) return;
+        db.Feedbacks.Add(new Feedback { Id = operationId, ProjectId = id, AuthorId = viewer, Body = body.Trim() });
+        await db.SaveChangesAsync();
+    }
+
+    public async Task PublishAsync(Guid id, string body, ProjectStage stage, string? help, Guid operationId)
+    {
+        var viewer = await account.RequireUserIdAsync();
+        await using var db = await dbFactory.CreateDbContextAsync();
+        var project = await db.Projects.SingleOrDefaultAsync(p => p.Id == id && !p.IsHidden &&
+            (p.OwnerId == viewer || p.Members.Any(m => m.ProfileId == viewer)));
+        if (project is null) throw new UnauthorizedAccessException();
+        if (body.Trim().Length is < 1 or > 3000 || help?.Length > 500 || !Enum.IsDefined(stage))
+            throw new InvalidOperationException("Проверьте текст новости и этап проекта.");
+        if (await db.Updates.AnyAsync(u => u.Id == operationId && u.AuthorId == viewer)) return;
+
+        project.Stage = stage;
+        project.HelpNeeded = string.IsNullOrWhiteSpace(help) ? null : help.Trim();
+        project.UpdatedAt = DateTime.UtcNow;
+        project.CompletedAt = stage == ProjectStage.Completed ? project.CompletedAt ?? project.UpdatedAt : null;
+        db.Updates.Add(new ProjectUpdate
+        {
+            Id = operationId, ProjectId = id, AuthorId = viewer, Body = body.Trim(), Stage = stage
+        });
+        await db.SaveChangesAsync();
     }
 }
 
@@ -105,10 +156,10 @@ public static class ProjectStageText
     public static string Get(ProjectStage stage) => stage switch
     {
         ProjectStage.Idea => "Идея",
-        ProjectStage.InProgress => "В разработке",
+        ProjectStage.InProgress => "В работе",
         ProjectStage.Testing => "Тестирование",
         ProjectStage.Completed => "Завершён",
-        ProjectStage.OnHold => "Приостановлен",
+        ProjectStage.OnHold => "На паузе",
         ProjectStage.Cancelled => "Отменён",
         _ => stage.ToString()
     };

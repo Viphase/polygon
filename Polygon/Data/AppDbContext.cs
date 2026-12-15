@@ -7,6 +7,9 @@ public class AppDbContext(
     DbContextOptions<AppDbContext> options)
     : DbContext(options)
 {
+    public DbSet<ProjectInterest> Interests => Set<ProjectInterest>();
+    public DbSet<ProjectUpdate> Updates => Set<ProjectUpdate>();
+
     // Таблицы, с которыми будем работать.
     public DbSet<Profile> Profiles => Set<Profile>();
 
@@ -46,6 +49,24 @@ public class AppDbContext(
         ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+
+        modelBuilder.Entity<ProjectInterest>(entity =>
+        {
+            entity.ToTable("project_interests");
+            entity.HasKey(x => new { x.ProjectId, x.ProfileId });
+            entity.HasOne<Project>().WithMany().HasForeignKey(x => x.ProjectId);
+            entity.HasOne<Profile>().WithMany().HasForeignKey(x => x.ProfileId);
+        });
+
+        modelBuilder.Entity<ProjectUpdate>(entity =>
+        {
+            entity.ToTable("project_updates");
+            entity.HasOne<Project>().WithMany().HasForeignKey(x => x.ProjectId);
+            entity.HasOne(x => x.Author).WithMany().HasForeignKey(x => x.AuthorId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.Property(x => x.Stage).HasConversion<string>().HasMaxLength(30);
+            entity.HasIndex(x => new { x.ProjectId, x.CreatedAt });
+        });
 
         // Таблица profiles
         modelBuilder.Entity<Profile>(entity =>

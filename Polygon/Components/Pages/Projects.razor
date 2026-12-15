@@ -1,352 +1,156 @@
-﻿@page "/projects"
-@using Microsoft.AspNetCore.Components.Web
-@using Polygon.Data
-@using Polygon.Services
-@using Polygon.Components.Shared
-@inject ProjectService ProjectService
-@inject NavigationManager NavigationManager
+@page "/projects"
+@page "/following"
+@page "/mine"
+@inject ProjectService ProjectsService
+@inject NavigationManager Navigation
 @inject ILogger<Projects> Logger
+@inject CurrentAccountService Account
 
-<PageTitle>Лента проектов — Polygon</PageTitle>
-
-<div class="projects-page">
-
-    <!-- Заголовок -->
-    <section class="feed-hero">
-        <h1>Лента проектов</h1>
-        <p>
-            Знакомься с идеями учеников, поддерживай интересные
-            проекты и присоединяйся к командам.
-        </p>
-    </section>
-        
-    <AuthorizeView>
-        <Authorized>
-            <div class="create-project-entry">
-                <a href="/projects/create"
-                class="create-project-link">
-                    + Создать проект
-             </a>
-            </div>
-        </Authorized>
-    </AuthorizeView>
-
-
-    <!-- Поиск и фильтрация -->
-    <div class="feed-tools-wrap">
-
-        <section class="feed-toolbar"
-                 aria-label="Поиск и фильтры">
-
-            <!-- Поисковая строка -->
-            <div class="feed-search-bar">
-
-                <svg class="toolbar-icon"
-                     viewBox="0 0 24 24"
-                     aria-hidden="true">
-                    <circle cx="10.8" cy="10.8" r="6.8" />
-                    <path d="m16 16 5 5" />
-                </svg>
-
-                <input type="search"
-                       aria-label="Поиск проектов"
-                       placeholder="Поиск проектов..."
-                       @bind="searchText"
-                       @bind:event="oninput"
-                       @onkeydown="HandleSearchEnter" />
-            </div>
-
-            <!-- Кнопка фильтров -->
-            <button type="button"
-                    class="filters-toggle-button @(showFilters ? "is-open" : "")"
-                    aria-expanded="@showFilters"
-                    aria-controls="projects-filters"
-                    @onclick="ToggleFilters">
-
-                <svg class="toolbar-icon"
-                     viewBox="0 0 24 24"
-                     aria-hidden="true">
-
-                    <path d="M4 7h16M4 17h16" />
-                    <circle cx="9" cy="7" r="2" />
-                    <circle cx="16" cy="17" r="2" />
-                </svg>
-
-                <span>Фильтры</span>
-
-                <svg class="chevron-icon @(showFilters ? "rotated" : "")"
-                     viewBox="0 0 24 24"
-                     aria-hidden="true">
-                    <path d="m6 9 6 6 6-6" />
-                </svg>
-
+<PageTitle>@Title — Polygon</PageTitle>
+<section class="gallery">
+    <div class="gallery-tools">
+        <h1>@Title</h1>
+        <form class="search" @onsubmit="Apply" @onsubmit:preventDefault>
+            <button type="submit" class="icon-btn" aria-label="Искать">
+                <svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>
             </button>
-        </section>
-
-        <!-- Выпадающая панель -->
-        @if (showFilters)
-        {
-            <section class="filters-popover"
-                     id="projects-filters"
-                     aria-label="Настройки фильтрации">
-
-                <label for="filter-stage">
-                    Стадия проекта
-                </label>
-
-                <select id="filter-stage"
-                        class="form-select"
-                        @bind="selectedStage">
-
-                    <option value="">Все стадии</option>
-
-                    @foreach (var stage in Enum.GetValues<ProjectStage>())
-                    {
-                        <option value="@stage">
-                            @ProjectStageText.Get(stage)
-                        </option>
-                    }
-                </select>
-
-                <label class="filter-checkbox">
-                    <input type="checkbox"
-                           @bind="onlyWithHelp" />
-
-                    <span>
-                        Только проекты, которым нужна помощь
-                    </span>
-                </label>
-
-                <div class="filters-actions">
-                    <button type="button"
-                            class="apply-filters-button"
-                            @onclick="ApplyFiltersAsync">
-                        Применить
-                    </button>
-
-                    <button type="button"
-                            class="reset-filters-button"
-                            @onclick="ResetFiltersAsync">
-                        Сбросить
-                    </button>
-                </div>
-            </section>
-        }
-
+            <input type="search" placeholder="Поиск проектов и авторов" aria-label="Поиск проектов и авторов"
+                   @bind="query" @bind:event="oninput" maxlength="100" />
+        </form>
+        <div class="filters">
+            <button type="button" class="help-filter @(help ? "selected" : "")" @onclick="ToggleHelp"
+                    aria-pressed="@help.ToString().ToLowerInvariant()">Нужна помощь</button>
+            <select aria-label="Стадия проекта" @bind="stage" @bind:after="Apply">
+                <option value="">Все стадии</option>
+                @foreach (var value in Enum.GetValues<ProjectStage>())
+                {
+                    <option value="@value">@ProjectStageText.Get(value)</option>
+                }
+            </select>
+        </div>
     </div>
 
-    <!-- Содержимое ленты -->
-    @if (isLoading)
+    @if (loading)
     {
-        <div class="state-box">
-            Загрузка проектов...
-        </div>
+        <p role="status">Загружаем проекты…</p>
     }
-    else if (errorMessage is not null)
+    else if (failed)
     {
-        <div class="state-box state-error">
-            @errorMessage
-        </div>
+        <div class="empty" role="alert">Не удалось загрузить проекты. <button @onclick="Load">Повторить</button></div>
     }
-    else if (projects.Count == 0)
+    else if (guest)
     {
-        <div class="state-box">
-            По вашему запросу ничего не найдено.
-        </div>
+        <section class="empty">
+            <h2>@(Mine ? "Здесь будут ваши проекты" : "Следите за проектами")</h2>
+            <a class="action" href="/account/login?returnUrl=/@Route">Войти</a>
+        </section>
+    }
+    else if (items.Count == 0)
+    {
+        <section class="empty">
+            @if (Filtered)
+            {
+                <h2>По этому запросу ничего нет</h2>
+                <a href="/@Route">Сбросить фильтры</a>
+            }
+            else if (Following)
+            {
+                <h2>Здесь появятся проекты из подписок</h2>
+                <a href="/projects">Посмотреть проекты</a>
+            }
+            else
+            {
+                <h2>Пока нет проектов</h2>
+                <a class="action" href="/projects/create">Создать проект</a>
+            }
+        </section>
     }
     else
     {
-        <!-- Только одна текущая карточка -->
-        <section class="single-card-feed"
-                 aria-label="Карточка проекта">
-
-            <ProjectCard Project="CurrentProject"
-                         IsLiked="@likedProjectIds.Contains(CurrentProject.Id)"
-                         OnLikeRequested="ToggleLike"
-                         OnNextRequested="ShowNextProject"
-                         OnPreviousRequested="ShowPreviousProject"
-                         OnCommentRequested="OpenComments"
-                         OnRespondRequested="RespondToProject" />
-
-        </section>
-
-        <!-- Точки переключения проектов -->
-        <nav class="feed-pagination-dots"
-             aria-label="Навигация по проектам">
-
-            @for (int i = 0; i < projects.Count; i++)
+        @if (Filtered)
+        {
+            <a class="reset" href="/@Route">Сбросить фильтры ×</a>
+        }
+        <project-tiles class="tiles">
+            @foreach (var item in items.Take(limit))
             {
-                var index = i;
-
-                <button type="button"
-                        aria-label="Проект @(index + 1) из @projects.Count"
-                        aria-current="@(index == currentIndex ? "true" : "false")"
-                        class="dot-button @(index == currentIndex ? "active" : "")"
-                        @onclick="() => GoToIndex(index)">
-                </button>
+                <ProjectCard ShowNews="Following" Project="item" @key="item.Id" />
             }
-
-        </nav>
+        </project-tiles>
+        @if (items.Count > limit)
+        {
+            <button class="more" @onclick="More">Показать ещё</button>
+        }
     }
-
-    <!-- Сообщение о пока недоступной функции -->
-    @if (!string.IsNullOrWhiteSpace(notice))
-    {
-        <div class="feed-notice" role="status">
-            @notice
-        </div>
-    }
-
-</div>
+</section>
 
 @code {
-    private List<ProjectFeedItem> projects = [];
+    [SupplyParameterFromQuery(Name = "q")] public string? Search { get; set; }
+    [SupplyParameterFromQuery(Name = "stage")] public string? Filter { get; set; }
+    [SupplyParameterFromQuery(Name = "help")] public string? Help { get; set; }
 
-    // Лайки хранятся временно для текущей страницы.
-    private readonly HashSet<Guid> likedProjectIds = [];
+    private string Route => new Uri(Navigation.Uri).AbsolutePath.Trim('/');
+    private bool Following => Route == "following";
+    private bool Mine => Route == "mine";
+    private string Title => Following ? "Подписки" : Mine ? "Мои проекты" : "Проекты";
+    private bool Filtered => !string.IsNullOrEmpty(Search) || !string.IsNullOrEmpty(Filter) || Help == "1";
+    private string? query, stage;
+    private bool help, failed, guest, loading;
+    [SupplyParameterFromQuery(Name = "page")] public string? PageNumber { get; set; }
+    private int Page => int.TryParse(PageNumber, out var number) ? Math.Clamp(number, 1, 1000) : 1;
+    private int limit => Page * 24;
+    private int request;
+    private List<ProjectFeedItem> items = [];
 
-    private string searchText = "";
-    private string selectedStage = "";
-
-    private bool onlyWithHelp;
-    private bool showFilters;
-    private bool isLoading = true;
-
-    private string? errorMessage;
-    private string? notice;
-
-    private int currentIndex;
-
-    private ProjectFeedItem CurrentProject =>
-        projects[currentIndex];
-
-    protected override async Task OnInitializedAsync()
+    protected override Task OnParametersSetAsync()
     {
-        await LoadProjectsAsync();
+        query = Search;
+        stage = Filter;
+        help = Help == "1";
+        return Load();
     }
 
-    // Загрузка с фильтрацией
-    private async Task LoadProjectsAsync()
+    private void Apply()
     {
-        isLoading = true;
-        errorMessage = null;
-        notice = null;
+        var url = Navigation.GetUriWithQueryParameters(new Dictionary<string, object?>
+        {
+            ["page"] = null,
+            ["q"] = string.IsNullOrWhiteSpace(query) ? null : query.Trim(),
+            ["stage"] = string.IsNullOrEmpty(stage) ? null : stage,
+            ["help"] = help ? "1" : null
+        });
+        Navigation.NavigateTo(url);
+    }
 
-        ProjectStage? stage =
-            Enum.TryParse<ProjectStage>(
-                selectedStage, out var value)
-                ? value
-                : null;
+    private void ToggleHelp()
+    {
+        help = !help;
+        Apply();
+    }
 
+    private void More() => Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("page", Page + 1));
+
+    private async Task Load()
+    {
+        var current = ++request;
+        loading = items.Count == 0;
+        failed = false;
         try
         {
-            projects = await ProjectService.GetProjectsAsync(
-                searchText,
-                stage,
-                onlyWithHelp
-            );
-
-            currentIndex = 0;
+            var needsLogin = (Following || Mine) && await Account.GetUserIdAsync() is null;
+            if (request != current) return;
+            guest = needsLogin;
+            if (guest) return;
+            ProjectStage? selected = Enum.TryParse<ProjectStage>(stage, out var value) && Enum.IsDefined(value)
+                ? value : null;
+            var result = await ProjectsService.GetProjectsAsync(Search, selected, help, Following, Mine, limit + 1);
+            if (request == current) items = result;
         }
         catch (Exception ex)
         {
-            Logger.LogError(
-                ex,
-                "Не удалось загрузить ленту проектов"
-            );
-
-            errorMessage = "Не удалось загрузить проекты.";
+            Logger.LogError(ex, "Ошибка загрузки проектов");
+            if (request == current) failed = true;
         }
-        finally
-        {
-            isLoading = false;
-        }
-    }
-
-    private void ToggleFilters()
-    {
-        showFilters = !showFilters;
-    }
-
-    private async Task ApplyFiltersAsync()
-    {
-        showFilters = false;
-        await LoadProjectsAsync();
-    }
-
-    private async Task ResetFiltersAsync()
-    {
-        searchText = "";
-        selectedStage = "";
-        onlyWithHelp = false;
-        showFilters = false;
-
-        await LoadProjectsAsync();
-    }
-
-    // Поиск при нажатии Enter
-    private Task HandleSearchEnter(KeyboardEventArgs e)
-    {
-        return e.Key == "Enter"
-            ? LoadProjectsAsync()
-            : Task.CompletedTask;
-    }
-
-    // Следующий проект
-    private Task ShowNextProject()
-    {
-        currentIndex = (currentIndex + 1) % projects.Count;
-        notice = null;
-
-        return Task.CompletedTask;
-    }
-
-    // Предыдущий проект
-    private Task ShowPreviousProject()
-    {
-        currentIndex =
-            (currentIndex - 1 + projects.Count) % projects.Count;
-
-        notice = null;
-        return Task.CompletedTask;
-    }
-
-    // Переключение нажатием на точку
-    private Task GoToIndex(int index)
-    {
-        if (index >= 0 && index < projects.Count)
-        {
-            currentIndex = index;
-            notice = null;
-        }
-
-        return Task.CompletedTask;
-    }
-
-    // Временные лайки
-    private Task ToggleLike(Guid projectId)
-    {
-        if (!likedProjectIds.Add(projectId))
-        {
-            likedProjectIds.Remove(projectId);
-        }
-
-        return Task.CompletedTask;
-    }
-
-    // Переход на страницу проекта
-    private Task OpenComments(Guid projectId)
-    {
-        NavigationManager.NavigateTo($"/projects/{projectId}");
-        return Task.CompletedTask;
-    }
-
-    // Временная обработка отклика
-    private Task RespondToProject(Guid projectId)
-    {
-        notice =
-            "Отклики на помощь появятся после реализации авторизации и заявок.";
-
-        return Task.CompletedTask;
+        finally { if (request == current) loading = false; }
     }
 }

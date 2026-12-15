@@ -1,0 +1,54 @@
+@inject ProjectService Projects
+@inject NavigationManager Navigation
+@inject CurrentAccountService Account
+@inject ILogger<SupportButton> Logger
+
+<button type="button" class="support @(supported ? "given" : "")" disabled="@busy"
+        aria-label="@(supported ? "Забрать жетон" : "Поддержать проект")"
+        title="@(supported ? "Забрать жетон" : "Поддержать проект")"
+        aria-pressed="@supported.ToString().ToLowerInvariant()" @onclick="Toggle">
+    <Token /> @count
+</button>
+@if (failed)
+{
+    <small role="alert">Не удалось сохранить жетон</small>
+}
+
+@code {
+    [Parameter, EditorRequired] public ProjectFeedItem Project { get; set; } = default!;
+    private ProjectFeedItem? previous;
+    private bool supported, busy, failed;
+    private int count;
+
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(Project, previous)) return;
+        previous = Project;
+        supported = Project.Supported;
+        count = Project.SupportCount;
+    }
+
+    private async Task Toggle()
+    {
+        if (busy) return;
+        busy = true;
+        failed = false;
+        try
+        {
+            if (await Account.GetUserIdAsync() is null)
+            {
+                Navigation.NavigateTo($"/account/login?returnUrl=/projects/{Project.Id}");
+                return;
+            }
+            await Projects.SetInterestAsync(Project.Id, supported: !supported);
+            supported = !supported;
+            count += supported ? 1 : -1;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Ошибка реакции на {Project}", Project.Id);
+            failed = true;
+        }
+        finally { busy = false; }
+    }
+}

@@ -1,94 +1,192 @@
-﻿@page "/projects/{Id:guid}"
-@using Polygon.Services
-@inject ProjectService ProjectService
+@page "/projects/{Id:guid}"
+@inject ProjectService Projects
+@inject CurrentAccountService Account
 @inject ILogger<ProjectDetails> Logger
 
-<PageTitle>Проект — Polygon</PageTitle>
-
-<a href="/projects" class="btn btn-link px-0 mb-3">
-    ← К ленте проектов
-</a>
-
-@if (isLoading)
-{
-    <p>Загрузка проекта...</p>
-}
-else if (errorMessage is not null)
-{
-    <div class="alert alert-danger">
-        @errorMessage
-    </div>
-}
-else if (project is null)
-{
-    <div class="alert alert-warning">
-        Проект не найден или скрыт.
-    </div>
-}
-else
-{
-    <h1>@project.Title</h1>
-
-    <p>
-        <span class="badge bg-secondary">
-            @ProjectStageText.Get(project.Stage)
-        </span>
-    </p>
-
-    <p><strong>Автор:</strong> @project.OwnerName</p>
-    <p><strong>Участников:</strong> @project.MemberCount</p>
-    <p><strong>Задач:</strong> @project.TaskCount</p>
-
-    <p>
-        <strong>Опубликовано (UTC):</strong>
-        @project.CreatedAt.ToString("dd.MM.yyyy")
-    </p>
-
-    <h2 class="h4 mt-4">Описание</h2>
-
-    <p class="text-break" style="white-space: pre-wrap">
-        @project.Description
-    </p>
-
-    @if (!string.IsNullOrWhiteSpace(project.HelpNeeded))
+<PageTitle>@(details?.Project.Title ?? "Проект") — Polygon</PageTitle>
+<div class="detail">
+    <a class="back" href="/projects" data-gallery-back>← К проектам</a>
+    @if (error is not null)
     {
-        <h2 class="h4 mt-4">Какая помощь нужна</h2>
-
-        <p class="text-break" style="white-space: pre-wrap">
-            @project.HelpNeeded
-        </p>
+        <p role="alert" class="validation-message">@error</p>
     }
-}
+    @if (loading)
+    {
+        <p>Открываем проект…</p>
+    }
+    else if (details is null)
+    {
+        <h1>Проект недоступен</h1>
+    }
+    else
+    {
+        var p = details.Project;
+        <div class="detail-grid">
+            <section>
+                @if (p.HasCover)
+                {
+                    <img class="hero-cover" src="/projects/@Id/cover" alt="" />
+                }
+                <div class="stage">@ProjectStageText.Get(p.Stage) · @p.OwnerName</div>
+                <h1>@p.Title</h1>
+                <p class="body-text">@p.Description</p>
+                @if (p.Website is not null)
+                {
+                    <a class="external" href="@p.Website" target="_blank" rel="noopener noreferrer">Открыть работу ↗</a>
+                }
+                <div class="actions">
+                    <SupportButton Project="p" />
+                    @if (signedIn)
+                    {
+                        <button class="@(p.Following ? "secondary" : "action")" disabled="@busy"
+                                @onclick="Follow">@(p.Following ? "Отписаться" : "Подписаться")</button>
+                    }
+                    else
+                    {
+                        <a class="action" href="@Login">Подписаться</a>
+                    }
+                </div>
+            </section>
+            <aside>
+                <h2>Команда</h2>
+                <p>@string.Join(", ", details.Members.DefaultIfEmpty(p.OwnerName))</p>
+                @if (!string.IsNullOrWhiteSpace(p.HelpNeeded))
+                {
+                    <h2>Нужна помощь</h2>
+                    <p class="body-text">@p.HelpNeeded</p>
+                    <a href="#comments">Предложить помощь ↓</a>
+                }
+                @if (details.TaskCount > 0)
+                {
+                    <h2>Выполнено задач</h2>
+                    <progress value="@details.CompletedTasks" max="@details.TaskCount"></progress>
+                    <span>@details.CompletedTasks из @details.TaskCount</span>
+                }
+                <h2>История проекта</h2>
+                @if (p.CanEdit)
+                {
+                    <details class="publish">
+                        <summary>Добавить новость</summary>
+                        <form @onsubmit="Publish" @onsubmit:preventDefault>
+                            <label>Этап
+                                <select @bind="stage">
+                                    @foreach (var value in Enum.GetValues<ProjectStage>())
+                                    {
+                                        <option value="@value">@ProjectStageText.Get(value)</option>
+                                    }
+                                </select>
+                            </label>
+                            <label>Кого ищете
+                                <textarea maxlength="500" @bind="help" placeholder="Очистите, чтобы закрыть набор"></textarea>
+                            </label>
+                            <label>Что изменилось
+                                <textarea required maxlength="3000" @bind="news" @bind:event="oninput"></textarea>
+                            </label>
+                            <button class="action" disabled="@(busy || string.IsNullOrWhiteSpace(news))">Опубликовать</button>
+                        </form>
+                    </details>
+                }
+                @foreach (var update in details.Updates)
+                {
+                    <div class="entry">
+                        <small>@Date(update.CreatedAt) · @update.Author</small>
+                        <strong>@ProjectStageText.Get(update.Stage!.Value)</strong>
+                        <p class="body-text">@update.Body</p>
+                    </div>
+                }
+                <div class="entry"><small>@Date(p.CreatedAt)</small>Проект создан</div>
+            </aside>
+            <section id="comments">
+                <h2>Отзывы · @details.Comments.Count</h2>
+                @if (signedIn)
+                {
+                    <form @onsubmit="Comment" @onsubmit:preventDefault>
+                        <textarea aria-label="Отзыв" placeholder="Оставьте отзыв или предложите помощь" required
+                                  maxlength="2000" @bind="comment" @bind:event="oninput"></textarea>
+                        <button class="action" disabled="@(busy || string.IsNullOrWhiteSpace(comment))">Отправить</button>
+                    </form>
+                }
+                else
+                {
+                    <a href="@Login">Войдите, чтобы оставить отзыв</a>
+                }
+                @foreach (var message in details.Comments)
+                {
+                    <article class="entry">
+                        <strong>@message.Author</strong>
+                        <small>@Date(message.CreatedAt)</small>
+                        <p class="body-text">@message.Body</p>
+                    </article>
+                }
+            </section>
+        </div>
+    }
+</div>
 
 @code {
-    [Parameter]
-    public Guid Id { get; set; }
+    [Parameter] public Guid Id { get; set; }
+    private ProjectDetailsDto? details;
+    private string? error, help;
+    private string news = "", comment = "";
+    private ProjectStage stage;
+    private bool signedIn, busy, loading;
+    private Guid commentId = Guid.NewGuid(), updateId = Guid.NewGuid();
+    private string Login => $"/account/login?returnUrl=/projects/{Id}";
 
-    private ProjectDetailsDto? project;
-    private bool isLoading = true;
-    private string? errorMessage;
+    private static string Date(DateTime value) =>
+        value.AddHours(3).ToString("d MMMM yyyy", System.Globalization.CultureInfo.GetCultureInfo("ru-RU"));
 
     protected override async Task OnParametersSetAsync()
     {
-        isLoading = true;
-        errorMessage = null;
-        project = null;
+        if (details?.Project.Id == Id) return;
+        loading = true;
+        details = null;
+        news = comment = "";
+        commentId = Guid.NewGuid();
+        updateId = Guid.NewGuid();
+        await Run(async () => signedIn = await Account.GetUserIdAsync() is not null);
+        loading = false;
+    }
 
+    private Task Follow() => Run(() => Projects.SetInterestAsync(Id, following: !details!.Project.Following));
+
+    private Task Comment() => Run(async () =>
+    {
+        await Projects.CommentAsync(Id, comment, commentId);
+        comment = "";
+        commentId = Guid.NewGuid();
+    });
+
+    private Task Publish() => Run(async () =>
+    {
+        await Projects.PublishAsync(Id, news, stage, help, updateId);
+        news = "";
+        updateId = Guid.NewGuid();
+    });
+
+    private async Task Run(Func<Task> action)
+    {
+        if (busy && !loading) return;
+        var projectId = Id;
+        busy = true;
+        error = null;
         try
         {
-            project = await ProjectService.GetProjectAsync(Id);
+            await action();
+            var result = await Projects.GetProjectAsync(projectId);
+            if (projectId != Id) return;
+            details = result;
+            if (details is not null && (loading || news.Length == 0))
+            {
+                stage = details.Project.Stage;
+                help = details.Project.HelpNeeded;
+            }
         }
         catch (Exception ex)
         {
-            Logger.LogError(
-                ex, "Не удалось загрузить проект {ProjectId}", Id);
-
-            errorMessage =
-                "Не удалось загрузить проект из базы данных.";
+            Logger.LogError(ex, "Ошибка работы с проектом {Id}", Id);
+            error = "Не удалось обновить проект. Проверьте соединение и повторите попытку.";
         }
-        finally
-        {
-            isLoading = false;
-        }
+        finally { if (projectId == Id) busy = false; }
     }
 }

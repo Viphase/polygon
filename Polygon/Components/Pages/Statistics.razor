@@ -117,7 +117,7 @@ else
 
             // Запрос 1: проекты и владельцы
             var query1 = db.Projects
-                .AsNoTracking()
+                .AsNoTracking().Where(p => !p.IsHidden)
                 .TagWith("Polygon statistics: query 1")
                 .OrderBy(p => p.Title)
                 .Select(p => new ProjectOwnerRow(
@@ -129,7 +129,7 @@ else
 
             // Запрос 2: количество задач
             var query2 = db.Projects
-                .AsNoTracking()
+                .AsNoTracking().Where(p => !p.IsHidden)
                 .TagWith("Polygon statistics: query 2")
                 .OrderBy(p => p.Title)
                 .Select(p => new TaskCountRow(
@@ -145,7 +145,7 @@ else
                 .AsNoTracking()
                 .TagWith("Polygon statistics: query 3")
                 .Where(t =>
-                    t.CompletedAt == null &&
+                    !t.Project.IsHidden && t.CompletedAt == null &&
                     t.SubmittedAt == null &&
                     t.DueAt < now)
                 .OrderBy(t => t.DueAt)

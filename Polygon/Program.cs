@@ -199,6 +199,14 @@ app.UseAntiforgery();
 // ========================================
 
 app.MapStaticAssets();
+app.MapGet("/projects/{id:guid}/cover", async (Guid id, IDbContextFactory<AppDbContext> factory, HttpContext http) =>
+{
+    await using var db = await factory.CreateDbContextAsync();
+    var cover = await db.Projects.Where(p => p.Id == id && !p.IsHidden)
+        .Select(p => p.Cover).SingleOrDefaultAsync();
+    http.Response.Headers.XContentTypeOptions = "nosniff";
+    return cover is null ? Results.NotFound() : Results.File(cover, "image/jpeg");
+});
 
 // Безопасный выход из аккаунта Polygon.
 app.MapPost(

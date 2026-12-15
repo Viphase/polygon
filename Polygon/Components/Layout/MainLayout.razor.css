@@ -1,590 +1,99 @@
-
-/* ==========================================
-   POLYGON — MAIN LAYOUT
-   Общая структура и оформление приложения
-   ========================================== */
-
-
-/* 1. Основной контейнер приложения */
-
-.polygon-shell {
-    min-height: 100dvh;
+.site-header {
+    background: var(--paper);
+    border-bottom: 1px solid var(--line);
+}
+.header-inner, .tools, .site-nav, .wordmark {
     display: flex;
-    flex-direction: column;
-    background: #f6f7fb;
-    color: #172033;
-    font-family: "Segoe UI", Arial, sans-serif;
+    align-items: center;
 }
-
-
-/* ==========================================
-   2. ВЕРХНЯЯ ПАНЕЛЬ
-   ========================================== */
-
-.polygon-header {
-    position: sticky;
-    top: 0;
-    z-index: 100;
-    background: #ffffff;
-    border-bottom: 1px solid #e6e9f0;
+.header-inner { min-height: 82px; gap: clamp(24px, 5vw, 90px); }
+.wordmark {
+    gap: 9px;
+    color: var(--ink);
+    font-size: 29px;
+    line-height: 1;
+    letter-spacing: -.04em;
+    font-weight: 800;
+    padding-bottom: 4px;
 }
-
-.header-inner {
-    max-width: 1340px;
-    min-height: 64px;
-    margin: 0 auto;
-    padding: 0 24px;
+.wordmark img { margin-top: 6px; }
+.site-nav { gap: clamp(18px, 2.4vw, 44px); align-self: stretch; }
+.site-nav ::deep a {
     display: grid;
-    grid-template-columns: 1fr auto 1fr;
-    align-items: center;
-    gap: 28px;
-}
-
-
-    /* ==========================================
-   3. ЛОГОТИП
-   ========================================== */
-
-    .header-inner ::deep .brand {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        color: #111118;
-        font-size: 24px;
-        font-weight: 750;
-        letter-spacing: -1px;
-        text-decoration: none;
-        white-space: nowrap;
-    }
-
-
-
-    /* Логотип Polygon в верхней панели */
-
-    .header-inner ::deep .brand-logo {
-        display: block;
-        height: 52px;
-        width: auto;
-        max-width: 180px;
-        object-fit: contain;
-        transition: opacity 0.2s ease;
-    }
-
-    /* Лёгкий эффект при наведении */
-
-    .header-inner ::deep .brand:hover .brand-logo {
-        opacity: 0.8;
-    }
-
-    /* На мобильных экранах логотип немного меньше */
-
-    @media (max-width: 600px) {
-        .header-inner ::deep .brand-logo {
-            height: 43px;
-            max-width: 155px;
-        }
-    }
-
-
-    .header-inner ::deep .brand:hover {
-        color: #111118;
-    }
-
-
-
-/* ==========================================
-   4. ГОРИЗОНТАЛЬНАЯ НАВИГАЦИЯ
-   ========================================== */
-
-.header-nav {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 12px;
-    margin-left: 0;
-}
-
-    /* Обычная ссылка */
-
-    .header-nav ::deep .header-link {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        padding: 15px 12px 12px;
-        border-bottom: 3px solid transparent;
-        border-radius: 0;
-        background: transparent;
-        color: #666678;
-        font-size: 14px;
-        font-weight: 500;
-        text-decoration: none;
-        white-space: nowrap;
-        transition: color 0.15s ease, border-color 0.15s ease;
-    }
-
-        /* Наведение на ссылку */
-
-        .header-nav ::deep .header-link:hover {
-            background: transparent;
-            color: #6036df;
-        }
-
-        /* Активная страница */
-
-        .header-nav ::deep .header-link.active {
-            background: transparent;
-            border-radius: 0;
-            border-bottom-color: #6036df;
-            color: #171721;
-            font-weight: 700;
-        }
-
-
-/* ==========================================
-   5. НАДПИСЬ СПРАВА В ШАПКЕ
-   ========================================== */
-
-.header-tagline {
-    justify-self: end;
-    color: #9696a8;
-    font-size: 12px;
-    font-weight: 400;
-    white-space: nowrap;
-}
-
-
-/* ==========================================
-   6. ОСНОВНОЕ СОДЕРЖИМОЕ
-   ========================================== */
-
-.polygon-main {
-    flex: 1;
-    width: 100%;
-    min-width: 0;
-    padding: 14px 0 12px;
-}
-
-/* Центрирование содержимого */
-
-.content-container {
-    width: 100%;
-    max-width: 1340px;
-    margin: 0 auto;
-    padding: 0 24px;
-}
-
-
-/* ==========================================
-   7. ПОДВАЛ САЙТА
-   ========================================== */
-
-.polygon-footer {
-    background: #ffffff;
-    border-top: 1px solid #e6e9f0;
-}
-
-.footer-inner {
-    max-width: 1340px;
-    margin: 0 auto;
-    padding: 9px 24px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    color: #9696a8;
-    font-size: 12px;
-}
-
-
-/* ==========================================
-   8. АДАПТАЦИЯ ДЛЯ ПЛАНШЕТОВ
-   ========================================== */
-
-/* Планшеты */
-@media (max-width: 900px) {
-    .header-inner {
-        grid-template-columns: 1fr auto;
-        gap: 16px;
-    }
-
-    .header-nav {
-        justify-self: end;
-    }
-
-    .header-tagline {
-        display: none;
-    }
-}
-
-/* Телефоны */
-@media (max-width: 600px) {
-    .header-inner {
-        grid-template-columns: 1fr;
-        gap: 12px;
-        padding: 14px 16px;
-    }
-
-        .header-inner ::deep .brand {
-            font-size: 21px;
-        }
-
-        .header-inner ::deep .brand-icon {
-            width: 34px;
-            height: 34px;
-            font-size: 19px;
-        }
-
-    .header-nav {
-        grid-row: 2;
-        width: 100%;
-        justify-self: stretch;
-        justify-content: center;
-        margin-left: 0;
-        gap: 8px;
-        overflow-x: auto;
-    }
-
-        .header-nav ::deep .header-link {
-            padding: 10px 12px 9px;
-            white-space: nowrap;
-        }
-
-    .polygon-main {
-        padding: 14px 0 24px;
-    }
-
-    .content-container {
-        padding: 0 16px;
-    }
-
-    .footer-inner {
-        flex-direction: column;
-        align-items: flex-start;
-        padding: 14px 16px;
-        gap: 5px;
-    }
-}
-
-
-/* ==========================================
-   10. СТАНДАРТНОЕ УВЕДОМЛЕНИЕ BLAZOR
-   ========================================== */
-
-#blazor-error-ui {
-    color-scheme: light only;
-    background: #fff4ce;
-    color: #262626;
-    bottom: 0;
-    left: 0;
-    box-shadow: 0 -1px 2px rgba(0, 0, 0, 0.2);
-    box-sizing: border-box;
-    display: none;
-    padding: 0.6rem 1.25rem;
-    position: fixed;
-    width: 100%;
-    z-index: 1000;
-}
-
-    #blazor-error-ui .reload {
-        color: #6036df;
-    }
-
-    #blazor-error-ui .dismiss {
-        cursor: pointer;
-        position: absolute;
-        right: 0.75rem;
-        top: 0.5rem;
-    }
-
-
-/* =======================================
-   POLYGON — AUTH HEADER
-   ======================================= */
-
-/* Центральная навигация */
-
-.header-inner {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-    align-items: center;
-    gap: 22px;
-    min-height: 64px;
-}
-
-.header-nav {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 12px;
-    margin-left: 0;
-}
-
-    /* Сохраняем фиолетовое подчёркивание */
-
-    .header-nav ::deep .header-link.active {
-        background: transparent;
-        color: #171721;
-        border-bottom: 3px solid #6036df;
-        border-radius: 0;
-    }
-
-/* Правая часть */
-
-.header-account {
-    justify-self: end;
-    min-width: 0;
-}
-
-/* Две кнопки для гостей */
-
-.guest-actions {
-    display: flex;
-    align-items: center;
-    gap: 11px;
-}
-
-.header-login-button,
-.header-register-button {
-    height: 40px;
-    padding: 0 17px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 12px;
-    font-size: 13px;
+    place-items: center;
+    font-size: 15px;
     font-weight: 700;
-    white-space: nowrap;
-    text-decoration: none;
-    transition: background .18s ease, border-color .18s ease, box-shadow .18s ease, transform .18s ease;
-}
-
-/* Войти — фиолетовая обводка */
-
-.header-login-button {
-    color: #6036df;
-    background: #fff;
-    border: 1.5px solid #7547e8;
-}
-
-    .header-login-button:hover {
-        color: #4d21be;
-        background: #f3edff;
-        box-shadow: 0 3px 12px #7547e81a;
-    }
-
-/* Регистрация — заливка */
-
-.header-register-button {
-    color: #fff;
-    background: #6036df;
-    border: 1.5px solid #6036df;
-    box-shadow: 0 4px 12px #6036df20;
-}
-
-    .header-register-button:hover {
-        color: #fff;
-        background: #4d23c5;
-        border-color: #4d23c5;
-        box-shadow: 0 6px 16px #6036df30;
-        transform: translateY(-1px);
-    }
-
-/* =======================================
-   МЕНЮ АВТОРИЗОВАННОГО УЧЕНИКА
-   ======================================= */
-
-.account-menu {
+    height: 100%;
+    color: var(--muted);
     position: relative;
 }
-
-.account-menu-trigger {
-    display: inline-flex;
-    align-items: center;
-    gap: 9px;
-    cursor: pointer;
-    list-style: none;
-    border-radius: 999px;
-}
-
-.header-avatar {
-    display: block;
-    width: 42px;
-    height: 42px;
-    border-radius: 50%;
-    object-fit: cover;
-    border: 2px solid #eee8ff;
-}
-
-.account-chevron {
-    width: 17px;
-    height: 17px;
-    fill: none;
-    stroke: #656577;
-    stroke-width: 2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    transition: transform .18s ease;
-}
-
-.account-menu[open] .account-chevron {
-    transform: rotate(180deg);
-}
-
-/* Сам выпадающий список */
-
-.account-dropdown {
+.site-nav ::deep a:is(:hover,.active), .login:hover { color: var(--accent); }
+.site-nav ::deep a.active::after {
+    content: "";
+    background: currentColor;
     position: absolute;
-    top: calc(100% + 12px);
+    inset: auto 0 -1px;
+    height: 3px;
+}
+.tools { margin-left: auto; gap: 20px; }
+.login { color: var(--ink); font-weight: 750; font-size: 15px; }
+.profile-menu { position: relative; }
+summary { list-style: none; }
+summary::-webkit-details-marker { display: none; }
+summary img { width: 40px; height: 40px; border-radius: 50%; }
+.flyout {
+    position: absolute;
+    z-index: 4;
     right: 0;
-    z-index: 200;
-    width: 240px;
-    padding: 9px;
-    background: #fff;
-    border: 1px solid #e5e2ee;
-    border-radius: 15px;
-    box-shadow: 0 14px 36px #201c3520;
+    top: 50px;
+    width: 195px;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 8px;
+    box-shadow: 0 12px 38px #1912291a;
 }
-
-.account-dropdown-heading {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
+.flyout a, .flyout button {
+    display: block;
     padding: 10px 12px;
-}
-
-    .account-dropdown-heading strong {
-        font-size: 13px;
-        color: #191921;
-    }
-
-    .account-dropdown-heading span {
-        font-size: 12px;
-        color: #888898;
-    }
-
-.account-dropdown a,
-.account-menu-disabled {
-    display: block;
-    padding: 11px 12px;
-    border-radius: 9px;
-    font-size: 13px;
-    font-weight: 550;
-    text-decoration: none;
-    color: #292939;
-}
-
-    .account-dropdown a:hover {
-        background: #f2edff;
-        color: #6036df;
-    }
-
-.account-dropdown-divider {
-    height: 1px;
-    margin: 7px 5px;
-    background: #e9e7ee;
-}
-
-.account-menu-disabled {
-    color: #a1a1ad;
-    cursor: not-allowed;
-}
-
-/* =======================================
-   АДАПТИВНОСТЬ ШАПКИ
-   ======================================= */
-
-@media (max-width: 1040px) {
-    .header-inner {
-        grid-template-columns: minmax(0, 1fr) auto;
-        gap: 10px 16px;
-        padding-top: 10px;
-        padding-bottom: 7px;
-    }
-
-    .header-nav {
-        grid-column: 1 / -1;
-        grid-row: 2;
-        justify-self: center;
-        margin-left: 0;
-    }
-
-    .header-account {
-        grid-column: 2;
-        grid-row: 1;
-    }
-}
-
-@media (max-width: 600px) {
-    .header-inner {
-        grid-template-columns: minmax(0, 1fr) auto;
-        padding: 10px 16px 5px;
-    }
-
-    .header-nav {
-        grid-column: 1 / -1;
-        grid-row: 2;
-        width: 100%;
-        justify-content: center;
-    }
-
-    .header-account {
-        grid-column: 2;
-        grid-row: 1;
-    }
-
-    .guest-actions {
-        gap: 6px;
-    }
-
-    .header-login-button,
-    .header-register-button {
-        height: 35px;
-        padding: 0 10px;
-        font-size: 11px;
-        border-radius: 9px;
-    }
-
-    .header-avatar {
-        width: 36px;
-        height: 36px;
-    }
-}
-
-@media (max-width: 390px) {
-    .header-inner ::deep .brand-logo {
-        max-width: 120px;
-        height: auto;
-    }
-
-    .header-nav {
-        gap: 2px;
-    }
-
-        .header-nav ::deep .header-link {
-            padding-left: 7px;
-            padding-right: 7px;
-            font-size: 12px;
-        }
-}
-
-/* Настоящая кнопка выхода */
-
-.account-dropdown ::deep .account-logout-button {
-    display: block;
-    width: 100%;
-    padding: 11px 12px;
-    border: 0;
-    border-radius: 9px;
-    background: transparent;
-    color: #a33b52;
-    font-family: inherit;
-    font-size: 13px;
-    font-weight: 600;
     text-align: left;
-    cursor: pointer;
+    width: 100%;
+    font-size: 14px;
+    color: var(--ink);
+    border-radius: 9px;
 }
-
-    .account-dropdown ::deep .account-logout-button:hover {
-        background: #fff0f2;
-        color: #922d43;
+.flyout :is(a,button):hover { background: var(--subtle); }
+#blazor-error-ui {
+    display: none;
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 100;
+    background: var(--paper);
+    padding: 18px;
+}
+@media (max-width: 930px) {
+    .header-inner { min-height: 68px; gap: 16px; }
+    .tools { gap: 12px; }
+    .create span { display: none; }
+    .create { width: 40px; padding: 0; min-height: 40px; }
+    .site-nav ::deep a { font-size: 14px; }
+}
+@media (max-width: 730px) {
+    .site-nav {
+        position: fixed;
+        inset: auto 0 0;
+        z-index: 5;
+        background: var(--paper);
+        border-top: 1px solid var(--line);
+        justify-content: space-evenly;
+        padding-bottom: env(safe-area-inset-bottom);
+        gap: 0;
     }
+    .site-nav ::deep a { height: 55px; font-size: 13px; padding: 0 8px; }
+    .site-nav ::deep a.active::after { top: -1px; bottom: auto; }
+    .wordmark { font-size: 24px; gap: 6px; }
+    .wordmark img { width: 29px; height: 33px; }
+    .tools { gap: 9px; }
+    .login { font-size: 14px; }
+    .header-inner { gap: 4px; }
+}
