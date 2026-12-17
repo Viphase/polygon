@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: polygon-letovo
+    runtime: docker
+    plan: free
+    region: frankfurt
+    branch: main
+    autoDeployTrigger: commit
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      - key: NEON_DATABASE_URL
+        sync: false

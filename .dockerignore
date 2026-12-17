@@ -1,0 +1,11 @@
+**
+!Polygon/
+!Polygon/**
+**/bin
+**/obj
+**/.DS_Store
+**/.env*
+**/*.pfx
+**/*.key
+**/appsettings.*.json
+Polygon/Data/Demo

@@ -23,7 +23,8 @@ if (builder.Environment.IsDevelopment())
 // 1. Подключение основной базы polygon_main
 // ========================================
 
-var mainConnectionString = builder.Configuration
+var neon = NeonConnection.Parse(builder.Configuration["NEON_DATABASE_URL"]);
+var mainConnectionString = neon ?? builder.Configuration
     .GetConnectionString("PolygonMain")
     ?? throw new InvalidOperationException(
         "Не задана строка подключения PolygonMain.");
@@ -43,13 +44,16 @@ builder.Services.AddScoped<ProjectCreationService>();
 // 2. Подключение базы авторизации polygon_auth
 // ========================================
 
-var authConnectionString = builder.Configuration
+var authConnectionString = neon ?? builder.Configuration
     .GetConnectionString("PolygonAuth")
     ?? throw new InvalidOperationException(
         "Не задана строка подключения PolygonAuth.");
 
 builder.Services.AddDbContext<AuthDbContext>(options =>
-    options.UseNpgsql(authConnectionString)
+    options.UseNpgsql(authConnectionString, postgres =>
+    {
+        if (neon is not null) postgres.MigrationsHistoryTable("__AuthMigrationsHistory");
+    })
            .UseSnakeCaseNamingConvention());
 
 // ========================================
@@ -149,6 +153,23 @@ builder.Services.AddRazorComponents()
 
 var app = builder.Build();
 
+if (neon is not null)
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
+    await scope.ServiceProvider.GetRequiredService<AuthDbContext>().Database.MigrateAsync();
+}
+
+// Render terminates TLS and redirects public HTTP to HTTPS at the edge.
+if (app.Configuration["RENDER"] == "true")
+{
+    app.Use((context, next) =>
+    {
+        context.Request.Scheme = "https";
+        return next(context);
+    });
+}
+
 // Подготавливаем стандартные роли Polygon.
 await AuthRoleSeeder.SeedAsync(app.Services);
 
@@ -198,6 +219,7 @@ app.UseAntiforgery();
 // 9. Маршруты приложения
 // ========================================
 
+app.MapGet("/health", () => Results.Ok());
 app.MapStaticAssets();
 app.MapPolygonGoogle();
 app.MapGet("/projects/{id:guid}/cover", async (Guid id, IDbContextFactory<AppDbContext> factory, HttpContext http) =>
