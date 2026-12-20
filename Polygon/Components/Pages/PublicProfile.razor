@@ -1,0 +1,87 @@
+@page "/profiles/{Id:guid}"
+@using System.Globalization
+@inject ProjectService Projects
+@inject ILogger<PublicProfile> Logger
+
+<PageTitle>@(profile?.DisplayName ?? "Профиль") — Polygon</PageTitle>
+<div class="detail">
+    <a class="back" href="/projects">← К проектам</a>
+    @if (profile is not null)
+    {
+        <header>
+            <div class="avatar" aria-hidden="true">
+                <img src="/images/avatar-orbit.png" alt="" />
+                <span>@Initials(profile.DisplayName)</span>
+            </div>
+            <h1>@profile.DisplayName</h1>
+        </header>
+        <section aria-labelledby="projects-title">
+            <h2 id="projects-title">Проекты</h2>
+            @if (profile.Projects.Count == 0)
+            {
+                <p>Пока нет открытых проектов.</p>
+            }
+            <div class="projects">
+                @foreach (var project in profile.Projects)
+                {
+                    <ProjectCard @key="project.Id" Project="project" />
+                }
+            </div>
+        </section>
+    }
+    else if (loading)
+    {
+        <p role="status">Открываем профиль…</p>
+    }
+    else if (!failed)
+    {
+        <h1>Профиль не найден</h1>
+    }
+    @if (failed)
+    {
+        <p role="alert" class="validation-message">Не удалось загрузить данные профиля.</p>
+    }
+    @if (failed || profile?.HasMore == true)
+    {
+        <button class="secondary" disabled="@loading" @onclick="LoadAsync">
+            @(failed ? "Повторить" : loading ? "Загружаем…" : "Показать ещё")
+        </button>
+    }
+</div>
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+    private PublicProfileDto? profile;
+    private bool loading, failed;
+
+    protected override Task OnParametersSetAsync()
+    {
+        profile = null;
+        return LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var id = Id;
+        loading = true;
+        failed = false;
+        try
+        {
+            var result = await Projects.GetPublicProfileAsync(id, (profile?.Projects.Count ?? 0) + 24);
+            if (Id == id) profile = result;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Could not load public profile {ProfileId}", id);
+            if (Id == id) failed = true;
+        }
+        finally
+        {
+            if (Id == id) loading = false;
+        }
+    }
+
+    private static string Initials(string name) =>
+        string.Concat(name.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Take(2).Select(word => StringInfo.GetNextTextElement(word))).ToUpperInvariant();
+}
