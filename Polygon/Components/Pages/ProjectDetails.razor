@@ -29,7 +29,7 @@
                 {
                     <img class="hero-cover" src="/projects/@Id/cover" alt="" />
                 }
-                <div class="stage">@ProjectStageText.Get(p.Stage) · @p.OwnerName</div>
+                <div class="stage">@ProjectStageText.Get(p.Stage) · <a href="/profiles/@p.OwnerId">@p.OwnerName</a></div>
                 <h1>@p.Title</h1>
                 <p class="body-text">@p.Description</p>
                 @if (p.Website is not null)
@@ -95,7 +95,7 @@
                 @foreach (var update in details.Updates)
                 {
                     <div class="entry">
-                        <small>@Date(update.CreatedAt) · @update.Author</small>
+                        <small>@Date(update.CreatedAt) · <a href="/profiles/@update.AuthorId">@update.Author</a></small>
                         <strong>@ProjectStageText.Get(update.Stage!.Value)</strong>
                         <p class="body-text">@update.Body</p>
                     </div>
@@ -123,7 +123,7 @@
                 @foreach (var message in details.Comments)
                 {
                     <article class="entry">
-                        <strong>@message.Author</strong>
+                        <strong><a href="/profiles/@message.AuthorId">@message.Author</a></strong>
                         <small>@Date(message.CreatedAt)</small>
                         <p class="body-text">@message.Body</p>
                     </article>

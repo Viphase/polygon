@@ -11,6 +11,7 @@ public sealed record ProjectFeedItem
     public required string Title { get; init; }
     public required string Description { get; init; }
     public required ProjectStage Stage { get; init; }
+    public required Guid OwnerId { get; init; }
     public required string OwnerName { get; init; }
     public required string? HelpNeeded { get; init; }
     public required DateTime CreatedAt { get; init; }
@@ -25,7 +26,9 @@ public sealed record ProjectFeedItem
     public required bool CanEdit { get; init; }
 }
 
-public sealed record ProjectMessage(string Author, string Body, DateTime CreatedAt, ProjectStage? Stage = null);
+public sealed record ProjectMessage(Guid AuthorId, string Author, string Body, DateTime CreatedAt, ProjectStage? Stage = null);
+
+public sealed record PublicProfileDto(string DisplayName, List<ProjectFeedItem> Projects, bool HasMore);
 
 public sealed record ProjectDetailsDto(
     ProjectFeedItem Project, List<string> Members, int TaskCount, int CompletedTasks,
@@ -34,15 +37,20 @@ public sealed record ProjectDetailsDto(
 public sealed class ProjectService(
     IDbContextFactory<AppDbContext> dbFactory, CurrentAccountService account)
 {
-    private static IQueryable<ProjectFeedItem> Cards(AppDbContext db, Guid? viewer)
+    private static IQueryable<ProjectFeedItem> Cards(AppDbContext db, Guid? viewer, Guid? profileId = null)
     {
-        return db.Projects.AsNoTracking().Where(p => !p.IsHidden)
+        var projects = db.Projects.AsNoTracking().Where(p => !p.IsHidden);
+        if (profileId is Guid id)
+            projects = projects.Where(p => p.OwnerId == id || p.Members.Any(m => m.ProfileId == id));
+
+        return projects
             .Select(p => new ProjectFeedItem
             {
                 Id = p.Id,
                 Title = p.Title,
                 Description = p.Description,
                 Stage = p.Stage,
+                OwnerId = p.OwnerId,
                 OwnerName = p.Owner.DisplayName,
                 HelpNeeded = p.HelpNeeded,
                 CreatedAt = p.CreatedAt,
@@ -83,6 +91,22 @@ public sealed class ProjectService(
             .Take(limit).ToListAsync();
     }
 
+    public async Task<PublicProfileDto?> GetPublicProfileAsync(Guid id, int limit = 24)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
+        await using var db = await dbFactory.CreateDbContextAsync();
+        var name = await db.Profiles.Where(p => p.Id == id)
+            .Select(p => p.DisplayName).SingleOrDefaultAsync();
+        if (name is null) return null;
+
+        var projects = await Cards(db, await account.GetUserIdAsync(), id)
+            .OrderByDescending(p => p.CreatedAt).ThenBy(p => p.Id)
+            .Take(limit + 1).ToListAsync();
+        var hasMore = projects.Count > limit;
+        if (hasMore) projects.RemoveAt(limit);
+        return new(name, projects, hasMore);
+    }
+
     public async Task<ProjectDetailsDto?> GetProjectAsync(Guid id)
     {
         await using var db = await dbFactory.CreateDbContextAsync();
@@ -95,10 +119,10 @@ public sealed class ProjectService(
             .Select(t => t.CompletedAt != null).ToListAsync();
         var updates = await db.Updates.Where(u => u.ProjectId == id)
             .OrderByDescending(u => u.CreatedAt)
-            .Select(u => new ProjectMessage(u.Author.DisplayName, u.Body, u.CreatedAt, u.Stage)).ToListAsync();
+            .Select(u => new ProjectMessage(u.AuthorId, u.Author.DisplayName, u.Body, u.CreatedAt, u.Stage)).ToListAsync();
         var comments = await db.Feedbacks.Where(f => f.ProjectId == id && !f.IsHidden)
             .OrderByDescending(f => f.CreatedAt)
-            .Select(f => new ProjectMessage(f.Author.DisplayName, f.Body, f.CreatedAt, null)).ToListAsync();
+            .Select(f => new ProjectMessage(f.AuthorId, f.Author.DisplayName, f.Body, f.CreatedAt, null)).ToListAsync();
         return new(card, members, tasks.Count, tasks.Count(done => done), updates, comments);
     }
 
