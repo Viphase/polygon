@@ -1,11 +1,13 @@
 ﻿
 using System.Security.Claims;
+using Microsoft.AspNetCore.Identity;
+using Polygon.Data.Auth;
 using Microsoft.AspNetCore.Components.Authorization;
 
 namespace Polygon.Services;
 
 public sealed class CurrentAccountService(
-    AuthenticationStateProvider authenticationStateProvider)
+    AuthenticationStateProvider authenticationStateProvider, IServiceScopeFactory scopes)
 {
     // Получаем ID авторизованного пользователя.
     public async Task<Guid?> GetUserIdAsync()
@@ -32,7 +34,13 @@ public sealed class CurrentAccountService(
             return null;
         }
 
-        return userId;
+        // A Blazor circuit may still hold claims from before a suspension.
+        await using var scope = scopes.CreateAsyncScope();
+        var manager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var stamp = user.FindFirstValue(manager.Options.ClaimsIdentity.SecurityStampClaimType);
+        var current = await manager.GetUserAsync(user);
+        return current is { IsBlocked: false, IsDeleted: false } &&
+            stamp != null && stamp == current.SecurityStamp ? userId : null;
     }
 
     // Используем для действий,

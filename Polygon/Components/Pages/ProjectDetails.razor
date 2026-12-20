@@ -31,6 +31,9 @@
                 }
                 <div class="stage">@ProjectStageText.Get(p.Stage) · <a href="/profiles/@p.OwnerId">@p.OwnerName</a></div>
                 <h1>@p.Title</h1>
+                <AuthorizeView Roles="Administrator">
+                    <AdminControls Id="p.Id" Label="@p.Title" Changed="RefreshAsync" @key="p.Id" />
+                </AuthorizeView>
                 <p class="body-text">@p.Description</p>
                 @if (p.Website is not null)
                 {
@@ -124,6 +127,9 @@
                 {
                     <article class="entry">
                         <strong><a href="/profiles/@message.AuthorId">@message.Author</a></strong>
+                        <AuthorizeView Roles="Administrator">
+                            <AdminControls Id="message.Id" Label="@message.Author" Comment Changed="RefreshAsync" @key="message.Id" />
+                        </AuthorizeView>
                         <small>@Date(message.CreatedAt)</small>
                         <p class="body-text">@message.Body</p>
                     </article>
@@ -157,6 +163,8 @@
         await Run(async () => signedIn = await Account.GetUserIdAsync() is not null);
         loading = false;
     }
+
+    private Task RefreshAsync() => Run(() => Task.CompletedTask);
 
     private Task Follow() => Run(() => Projects.SetInterestAsync(Id, following: !details!.Project.Following));
 

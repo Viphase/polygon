@@ -1,0 +1,11 @@
+.admin { max-width:1040px; margin:36px auto; overflow-wrap:anywhere; }
+nav, form, footer { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:24px 0; }
+nav button { border-radius:12px; padding:10px 14px; min-height:44px; font-weight:700; }
+nav button:hover, nav button[aria-pressed=true] { background:var(--subtle); color:var(--accent); }
+input { flex:1; min-width:0; border:1px solid var(--line); background:var(--paper); color:var(--ink); border-radius:12px; padding:10px 14px; }
+article { border:1px solid var(--line); border-radius:20px; padding:clamp(16px,3vw,26px); margin:12px 0; color:var(--secondary); }
+h2 { font-size:19px; color:var(--ink); margin:6px 0; }
+p { white-space:pre-wrap; }
+.metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr)); gap:12px; margin-bottom:20px; }
+strong { display:block; font-size:40px; color:var(--accent); }
+footer { justify-content:center; gap:16px; }

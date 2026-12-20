@@ -1,0 +1,288 @@
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Polygon.Data;
+using Polygon.Data.Auth;
+using Polygon.Services.Projects;
+using System.ComponentModel.DataAnnotations;
+
+namespace Polygon.Services;
+
+public sealed class ContentChangedException : InvalidOperationException;
+
+public enum AdminAction
+{
+    Block, Unblock, DeleteAccount, RestoreAccount,
+    HideProject, RestoreProject, HideComment, RestoreComment, EditProject, GrantAdmin,
+    PurgeProject, PurgeComment, PurgeAccount
+}
+
+public record AccountRow(Guid Id, string Login, string Name, bool Blocked, bool Deleted, bool Admin, bool Self);
+public record ContentRow(Guid Id, Guid ProjectId, string Title, string Body, bool Hidden, bool ParentHidden);
+public record AdminSummary(int Users, int Blocked, int Deleted, int Projects, int HiddenProjects, int Comments, int HiddenComments);
+public record AuditRow(AdminEvent Entry, string Actor);
+
+public sealed class AdminService(CurrentAccountService current, IServiceScopeFactory scopes,
+    IDbContextFactory<AppDbContext> factory)
+{
+    public const int PageSize = 20;
+
+    private static IQueryable<Guid> AdminIds(AuthDbContext db) =>
+        from assignment in db.UserRoles
+        join role in db.Roles on assignment.RoleId equals role.Id
+        where role.Name == AuthRoleSeeder.AdministratorRole
+        select assignment.UserId;
+
+    private async Task<Guid> AuthorizeAsync(AuthDbContext db)
+    {
+        var actor = await current.RequireUserIdAsync();
+        if (!await AdminIds(db).ContainsAsync(actor)) throw new UnauthorizedAccessException();
+        return actor;
+    }
+
+    public async Task RequireAdminAsync()
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        await AuthorizeAsync(scope.ServiceProvider.GetRequiredService<AuthDbContext>());
+    }
+
+    public async Task<AdminSummary> SummaryAsync()
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var auth = scope.ServiceProvider.GetRequiredService<AuthDbContext>();
+        await AuthorizeAsync(auth);
+        await using var db = await factory.CreateDbContextAsync();
+        return new(await auth.Users.CountAsync(), await auth.Users.CountAsync(u => u.IsBlocked),
+            await auth.Users.CountAsync(u => u.IsDeleted), await db.Projects.CountAsync(),
+            await db.Projects.CountAsync(p => p.IsHidden), await db.Feedbacks.CountAsync(),
+            await db.Feedbacks.CountAsync(f => f.IsHidden));
+    }
+
+    public async Task<List<AccountRow>> AccountsAsync(string search, int page, Guid? id = null)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var auth = scope.ServiceProvider.GetRequiredService<AuthDbContext>();
+        var actor = await AuthorizeAsync(auth);
+        await using var db = await factory.CreateDbContextAsync();
+        var query = auth.Users.AsNoTracking();
+        if (id.HasValue) query = query.Where(u => u.Id == id);
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim().ToLowerInvariant();
+            // PostgreSQL's C locale only lowercases ASCII. Fold Cyrillic explicitly.
+            var matches = await db.Database.SqlQuery<Guid>($"""
+                SELECT id AS "Value" FROM profiles
+                WHERE strpos(lower(translate(display_name,
+                    'АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ',
+                    'абвгдеёжзийклмнопрстуфхцчшщъыьэюя')), {term}) > 0
+                """).ToListAsync();
+            query = query.Where(u => matches.Contains(u.Id) || u.UserName!.ToLower().Contains(term));
+        }
+        var admins = AdminIds(auth);
+        var users = await query.OrderBy(u => u.UserName).ThenBy(u => u.Id)
+            .Skip(page * PageSize).Take(PageSize + 1)
+            .Select(u => new { u.Id, u.UserName, u.IsBlocked, u.IsDeleted, Admin = admins.Contains(u.Id) })
+            .ToListAsync();
+        var ids = users.Select(u => u.Id).ToArray();
+        var names = await db.Profiles.Where(p => ids.Contains(p.Id)).ToDictionaryAsync(p => p.Id, p => p.DisplayName);
+        return users.Select(u => new AccountRow(u.Id, u.UserName ?? "", names.GetValueOrDefault(u.Id, "Без профиля"),
+            u.IsBlocked, u.IsDeleted, u.Admin, u.Id == actor)).ToList();
+    }
+
+    public async Task<List<ContentRow>> ContentAsync(bool comments, int page)
+    {
+        await RequireAdminAsync();
+        await using var db = await factory.CreateDbContextAsync();
+        return comments
+            ? await db.Feedbacks.OrderByDescending(f => f.CreatedAt).ThenBy(f => f.Id)
+                .Skip(page * PageSize).Take(PageSize + 1)
+                .Select(f => new ContentRow(f.Id, f.ProjectId, f.Project.Title + " · " + f.Author.DisplayName,
+                    f.Body, f.IsHidden, f.Project.IsHidden)).ToListAsync()
+            : await db.Projects.OrderByDescending(p => p.CreatedAt).ThenBy(p => p.Id)
+                .Skip(page * PageSize).Take(PageSize + 1)
+                .Select(p => new ContentRow(p.Id, p.Id, p.Title, p.Owner.DisplayName, p.IsHidden, false)).ToListAsync();
+    }
+
+    public async Task<List<AuditRow>> HistoryAsync(int page)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var auth = scope.ServiceProvider.GetRequiredService<AuthDbContext>();
+        await AuthorizeAsync(auth);
+        await using var db = await factory.CreateDbContextAsync();
+        Task<List<AdminEvent>> Recent(DbSet<AdminEvent> events) => events.AsNoTracking()
+            .OrderByDescending(e => e.CreatedAt).ThenBy(e => e.Id).Take((page + 1) * PageSize + 1).ToListAsync();
+        var entries = (await Recent(auth.AccountEvents)).Concat(await Recent(db.ContentEvents))
+            .OrderByDescending(e => e.CreatedAt).ThenBy(e => e.Id).Skip(page * PageSize).Take(PageSize + 1).ToList();
+        var ids = entries.Select(e => e.ActorId).ToArray();
+        var names = await auth.Users.Where(u => ids.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.UserName);
+        return entries.Select(e => new AuditRow(e, e.ActorId is Guid actor
+            ? names.GetValueOrDefault(actor) ?? actor.ToString() : "Консоль сервера")).ToList();
+    }
+
+    public async Task ChangeAccountAsync(Guid id, AdminAction action)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AuthDbContext>();
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        // Serialize account decisions before rechecking the actor, including across app instances.
+        await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(71809421)");
+        var actor = await AuthorizeAsync(db);
+        if (id == actor) throw new UnauthorizedAccessException();
+        var target = await db.Users.SingleOrDefaultAsync(u => u.Id == id) ?? throw new ContentChangedException();
+        var admins = AdminIds(db);
+        if (action is AdminAction.Block or AdminAction.DeleteAccount or AdminAction.PurgeAccount && await admins.ContainsAsync(id)
+            && !await db.Users.AnyAsync(u => admins.Contains(u.Id) && u.Id != id && !u.IsBlocked && !u.IsDeleted))
+            throw new UnauthorizedAccessException();
+
+        var manager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        if (action == AdminAction.PurgeAccount)
+        {
+            if (!target.IsDeleted) throw new ContentChangedException();
+            // Stage Identity deletion and audit together. A failure in Main rolls both back.
+            db.AccountEvents.Add(Entry(actor, id, action));
+            if (!(await manager.DeleteAsync(target)).Succeeded) throw new ContentChangedException();
+            await RemoveProfileAsync(id);
+            await transaction.CommitAsync();
+            return;
+        }
+
+        switch (action)
+        {
+            case AdminAction.Block when !target.IsBlocked && !target.IsDeleted: target.IsBlocked = true; break;
+            case AdminAction.Unblock when target.IsBlocked && !target.IsDeleted: target.IsBlocked = false; break;
+            case AdminAction.DeleteAccount when !target.IsDeleted: target.IsDeleted = true; break;
+            case AdminAction.RestoreAccount when target.IsDeleted:
+                // If the final Auth commit failed after Main committed, only retry purge.
+                await using (var main = await factory.CreateDbContextAsync())
+                {
+                    if (!await main.Profiles.AnyAsync(p => p.Id == id))
+                        throw new ValidationException("Профиль отсутствует. Восстановление невозможно.");
+                }
+                target.IsDeleted = false;
+                break;
+            default: throw new InvalidOperationException();
+        }
+        db.AccountEvents.Add(Entry(actor, id, action));
+        if (!(await manager.UpdateSecurityStampAsync(target)).Succeeded) throw new InvalidOperationException();
+        await transaction.CommitAsync();
+    }
+
+    private async Task RemoveProfileAsync(Guid id)
+    {
+        await using var db = await factory.CreateDbContextAsync();
+        await using var tx = await db.Database.BeginTransactionAsync();
+        var profile = await db.Profiles.SingleOrDefaultAsync(p => p.Id == id);
+        if (profile is null) return; // Safe retry after a partial commit across databases.
+
+        // Preserve shared work under a fresh, non-login identity without personal fields.
+        if (await db.Projects.AnyAsync(p => p.OwnerId == id) ||
+            await db.Updates.AnyAsync(u => u.AuthorId == id) ||
+            await db.Feedbacks.AnyAsync(f => f.AuthorId == id) ||
+            await db.Reports.AnyAsync(r => r.ReporterId == id))
+        {
+            var author = new Profile { DisplayName = "Удалённый пользователь" };
+            db.Profiles.Add(author);
+            await db.SaveChangesAsync();
+            await db.Projects.Where(p => p.OwnerId == id).ExecuteUpdateAsync(s => s.SetProperty(p => p.OwnerId, author.Id));
+            await db.Updates.Where(u => u.AuthorId == id).ExecuteUpdateAsync(s => s.SetProperty(u => u.AuthorId, author.Id));
+            await db.Feedbacks.Where(f => f.AuthorId == id).ExecuteUpdateAsync(s => s.SetProperty(f => f.AuthorId, author.Id));
+            await db.Reports.Where(r => r.ReporterId == id).ExecuteUpdateAsync(s => s.SetProperty(r => r.ReporterId, author.Id));
+        }
+        await db.Reports.Where(r => r.ModeratorId == id).ExecuteUpdateAsync(s => s.SetProperty(r => r.ModeratorId, (Guid?)null));
+        await db.Tasks.Where(t => t.AssigneeId == id).ExecuteUpdateAsync(s => s.SetProperty(t => t.AssigneeId, (Guid?)null));
+        await db.ProjectMembers.Where(m => m.ProfileId == id).ExecuteDeleteAsync();
+        await db.Reminders.Where(r => r.RecipientId == id).ExecuteDeleteAsync();
+        await db.ProfileCosmetics.Where(c => c.ProfileId == id).ExecuteDeleteAsync();
+        await db.PointEvents.Where(e => e.ProfileId == id).ExecuteDeleteAsync();
+        await db.Interests.Where(i => i.ProfileId == id).ExecuteDeleteAsync();
+        db.Profiles.Remove(profile);
+        await db.SaveChangesAsync();
+        await tx.CommitAsync();
+    }
+
+    private static AdminEvent Entry(Guid actor, Guid id, AdminAction action) =>
+        new() { ActorId = actor, TargetId = id, Action = action.ToString() };
+
+    public async Task ChangeContentAsync(Guid id, AdminAction action)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var actor = await AuthorizeAsync(scope.ServiceProvider.GetRequiredService<AuthDbContext>());
+        await using var db = await factory.CreateDbContextAsync();
+        await using var tx = await db.Database.BeginTransactionAsync();
+        var hide = action is AdminAction.HideProject or AdminAction.HideComment;
+        var changed = action switch
+        {
+            AdminAction.PurgeProject => await PurgeProjectAsync(db, id),
+            AdminAction.PurgeComment => await PurgeCommentAsync(db, id),
+            AdminAction.HideProject or AdminAction.RestoreProject => await db.Projects
+                .Where(p => p.Id == id && p.IsHidden != hide).ExecuteUpdateAsync(s => s.SetProperty(p => p.IsHidden, hide)),
+            AdminAction.HideComment or AdminAction.RestoreComment => await db.Feedbacks
+                .Where(f => f.Id == id && f.IsHidden != hide).ExecuteUpdateAsync(s => s.SetProperty(f => f.IsHidden, hide)),
+            _ => throw new InvalidOperationException()
+        };
+        if (changed != 1) throw new ContentChangedException();
+        db.ContentEvents.Add(Entry(actor, id, action));
+        await db.SaveChangesAsync();
+        await tx.CommitAsync();
+    }
+
+    // Called inside ChangeContentAsync's transaction. Lock before touching dependents
+    // so a concurrent restore cannot turn a public record into a purge target.
+    private static async Task<int> PurgeCommentAsync(AppDbContext db, Guid id)
+    {
+        var locked = await db.Database.SqlQuery<Guid?>($"""
+            SELECT id AS "Value" FROM feedback WHERE id = {id} AND is_hidden FOR UPDATE
+            """).SingleOrDefaultAsync();
+        if (locked is null) throw new ContentChangedException();
+        await db.Reports.Where(r => r.FeedbackId == id).ExecuteDeleteAsync();
+        return await db.Feedbacks.Where(f => f.Id == id && f.IsHidden).ExecuteDeleteAsync();
+    }
+
+    private static async Task<int> PurgeProjectAsync(AppDbContext db, Guid id)
+    {
+        var locked = await db.Database.SqlQuery<Guid?>($"""
+            SELECT id AS "Value" FROM projects WHERE id = {id} AND is_hidden FOR UPDATE
+            """).SingleOrDefaultAsync();
+        if (locked is null) throw new ContentChangedException();
+        await db.Reports.Where(r => r.ProjectId == id || r.Feedback!.ProjectId == id).ExecuteDeleteAsync();
+
+        // Keep the profile's earned points even when the original task is gone.
+        await db.PointEvents.Where(e => e.Task!.ProjectId == id).ExecuteUpdateAsync(s => s
+            .SetProperty(e => e.TaskId, (Guid?)null)
+            .SetProperty(e => e.EventType, PointEventType.ArchivedTaskReward));
+        // Assigned tasks reference memberships with ON DELETE RESTRICT.
+        await db.Tasks.Where(t => t.ProjectId == id).ExecuteDeleteAsync();
+        return await db.Projects.Where(p => p.Id == id && p.IsHidden).ExecuteDeleteAsync();
+    }
+
+    public async Task<CreateProjectInput> ReadProjectAsync(Guid id)
+    {
+        await RequireAdminAsync();
+        await using var db = await factory.CreateDbContextAsync();
+        return await db.Projects.Where(p => p.Id == id).Select(p => new CreateProjectInput
+        {
+            Title = p.Title, Description = p.Description, Stage = p.Stage, HelpNeeded = p.HelpNeeded, Website = p.Website
+        }).SingleAsync();
+    }
+
+    public async Task EditProjectAsync(Guid id, CreateProjectInput input)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var actor = await AuthorizeAsync(scope.ServiceProvider.GetRequiredService<AuthDbContext>());
+        Validator.ValidateObject(input, new ValidationContext(input), true);
+        var site = string.IsNullOrWhiteSpace(input.Website) ? null : input.Website.Trim();
+        if (input.Title.Trim().Length < 3 || !Enum.IsDefined(input.Stage) ||
+            site != null && (site.Length > 2048 || !Uri.TryCreate(site, UriKind.Absolute, out var uri) || uri.Scheme != "https"))
+            throw new ValidationException("Проверьте название, этап и ссылку HTTPS.");
+        await using var db = await factory.CreateDbContextAsync();
+        var project = await db.Projects.SingleAsync(p => p.Id == id);
+        project.Title = input.Title.Trim();
+        project.Description = input.Description.Trim();
+        project.HelpNeeded = string.IsNullOrWhiteSpace(input.HelpNeeded) ? null : input.HelpNeeded.Trim();
+        project.Website = site;
+        project.Stage = input.Stage;
+        project.UpdatedAt = DateTime.UtcNow;
+        project.CompletedAt = input.Stage == ProjectStage.Completed ? project.CompletedAt ?? project.UpdatedAt : null;
+        db.ContentEvents.Add(Entry(actor, id, AdminAction.EditProject));
+        await db.SaveChangesAsync();
+    }
+}

@@ -3,6 +3,7 @@
 @using Polygon.Data
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Roles = Polygon.Data.Auth.AuthRoleSeeder.AdministratorRole)]
 @inject IDbContextFactory<AppDbContext> DbFactory
+@inject AdminService Admin
 @inject ILogger<Statistics> Logger
 
 <PageTitle>Статистика Polygon</PageTitle>
@@ -114,6 +115,7 @@
     {
         try
         {
+            await Admin.RequireAdminAsync();
             await using var db =
                 await DbFactory.CreateDbContextAsync();
 

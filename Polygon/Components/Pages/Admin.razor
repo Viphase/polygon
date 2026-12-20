@@ -1,0 +1,153 @@
+@page "/admin"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = "ModerateContent", Roles = Polygon.Data.Auth.AuthRoleSeeder.AdministratorRole)]
+@inject AdminService Service
+@inject ILogger<Admin> Logger
+
+<PageTitle>Панель администратора — Polygon</PageTitle>
+<section class="admin">
+    <h1>Панель администратора</h1>
+    <nav aria-label="Управление платформой">
+        @foreach (var tab in sections)
+        {
+            <button disabled="@busy" aria-pressed="@(section == tab ? "true" : "false")"
+                    @onclick="() => OpenAsync(tab)">@tab</button>
+        }
+    </nav>
+    @if (section == Users)
+    {
+        <form @onsubmit="SearchAsync" @onsubmit:preventDefault>
+            <input type="search" aria-label="Имя или логин" placeholder="Имя или логин" maxlength="100" @bind="search" @bind:event="oninput" />
+            <button class="action" disabled="@busy">Найти</button>
+        </form>
+    }
+    @if (busy)
+    {
+        <p role="status">Загрузка…</p>
+    }
+    else if (failed)
+    {
+        <p role="alert">Не удалось загрузить данные.</p>
+        <button class="secondary" @onclick="LoadAsync">Повторить</button>
+    }
+    else if (section == Overview && summary is not null)
+    {
+        <div class="metrics">
+            <article><h2>Пользователи</h2><strong>@summary.Users</strong>Заблокировано · @summary.Blocked<br />Удалено · @summary.Deleted</article>
+            <article><h2>Проекты</h2><strong>@summary.Projects</strong>Скрыто · @summary.HiddenProjects</article>
+            <article><h2>Комментарии</h2><strong>@summary.Comments</strong>Скрыто вручную · @summary.HiddenComments</article>
+        </div>
+        <a class="action" href="/statistics">Статистика проектов →</a>
+    }
+    else
+    {
+        @if (section == Users)
+        {
+            @foreach (var u in users.Take(AdminService.PageSize))
+            {
+                <article @key="u.Id">
+                    <h2><a href="/profiles/@u.Id">@u.Name</a></h2>
+                    <span>@@@u.Login @(u.Admin ? "· Администратор" : "")</span>
+                    <AdminControls Id="u.Id" Account="u" Changed="LoadAsync" />
+                </article>
+            }
+        }
+        else if (section == History)
+        {
+            @foreach (var row in history.Take(AdminService.PageSize))
+            {
+                var entry = row.Entry;
+                <article>
+                    <small>@entry.CreatedAt.ToString("dd.MM.yyyy HH:mm:ss") UTC · @row.Actor</small>
+                    <h2>@(Enum.TryParse<AdminAction>(entry.Action, out var action) ? AdminControls.Caption(action) : entry.Action)</h2>
+                    <span>Объект · @entry.TargetId</span>
+                </article>
+            }
+        }
+        else
+        {
+            @foreach (var item in content.Take(AdminService.PageSize))
+            {
+                <article @key="item.Id">
+                    <h2>
+                        @if (item.ParentHidden || section == Projects && item.Hidden)
+                        {
+                            @item.Title
+                        }
+                        else
+                        {
+                            <a href="/projects/@item.ProjectId">@item.Title</a>
+                        }
+                    </h2>
+                    <p>@item.Body</p>
+                    @if (item.ParentHidden) { <small>Проект скрыт</small> }
+                    <AdminControls Id="item.Id" Label="@item.Title" Comment="@(section == Comments)" Hidden="item.Hidden" Changed="LoadAsync" />
+                </article>
+            }
+        }
+        @if (count == 0) { <p>Записей нет.</p> }
+        @if (pageIndex > 0 || count > AdminService.PageSize)
+        {
+            <footer>
+                <button class="secondary" disabled="@(pageIndex == 0)" @onclick="() => MoveAsync(-1)">Назад</button>
+                <span>@(pageIndex + 1)</span>
+                <button class="secondary" disabled="@(count <= AdminService.PageSize)" @onclick="() => MoveAsync(1)">Далее</button>
+            </footer>
+        }
+    }
+</section>
+
+@code {
+    private const string Overview = "Обзор", Users = "Пользователи", Projects = "Проекты",
+        Comments = "Комментарии", History = "Журнал действий";
+    private readonly string[] sections = [Overview, Users, Projects, Comments, History];
+    private string section = Overview, search = "", filter = "";
+    private int pageIndex, count;
+    private bool busy, failed;
+    private AdminSummary? summary;
+    private List<AccountRow> users = [];
+    private List<ContentRow> content = [];
+    private List<AuditRow> history = [];
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private Task OpenAsync(string tab)
+    {
+        section = tab;
+        pageIndex = 0;
+        return LoadAsync();
+    }
+
+    private Task SearchAsync()
+    {
+        filter = search;
+        return OpenAsync(Users);
+    }
+
+    private Task MoveAsync(int delta)
+    {
+        pageIndex += delta;
+        return LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        busy = true;
+        failed = false;
+        try
+        {
+            switch (section)
+            {
+                case Overview: summary = await Service.SummaryAsync(); break;
+                case Users: users = await Service.AccountsAsync(filter, pageIndex); count = users.Count; break;
+                case History: history = await Service.HistoryAsync(pageIndex); count = history.Count; break;
+                default: content = await Service.ContentAsync(section == Comments, pageIndex); count = content.Count; break;
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning("Admin section unavailable ({ErrorType})", ex.GetType().Name);
+            failed = true;
+        }
+        finally { busy = false; }
+    }
+}

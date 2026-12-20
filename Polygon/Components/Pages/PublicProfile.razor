@@ -15,6 +15,9 @@
             </div>
             <h1>@profile.DisplayName</h1>
         </header>
+        <AuthorizeView Roles="Administrator">
+            <AdminControls Id="Id" Profile @key="Id" />
+        </AuthorizeView>
         <section aria-labelledby="projects-title">
             <h2 id="projects-title">Проекты</h2>
             @if (profile.Projects.Count == 0)

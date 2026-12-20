@@ -1,0 +1,205 @@
+@using Polygon.Services.Projects
+@using static Polygon.Services.AdminAction
+@inject AdminService Service
+@inject NavigationManager Navigation
+@inject ILogger<AdminControls> Logger
+
+<div class="moderation">
+    @if (user is not null)
+    {
+        <span>@(user.Deleted ? "Удалён" : user.Blocked ? "Заблокирован" : "Активен")</span>
+        @if (user.Self)
+        {
+            <span>Ваш аккаунт</span>
+        }
+        else if (user.Deleted)
+        {
+            @Button(RestoreAccount)
+            @Button(PurgeAccount)
+        }
+        else
+        {
+            @Button(user.Blocked ? Unblock : Block)
+            @Button(DeleteAccount)
+        }
+    }
+    else if (!Profile && Account is null)
+    {
+        @if (!Comment)
+        {
+            <button type="button" disabled="@busy" @onclick="EditAsync">Изменить проект</button>
+        }
+        @Button(Comment ? Hidden ? RestoreComment : HideComment : Hidden ? RestoreProject : HideProject)
+        @if (Hidden)
+        {
+            @Button(Comment ? PurgeComment : PurgeProject)
+        }
+    }
+    @if (model is not null)
+    {
+        <EditForm Model="model" OnValidSubmit="SaveAsync">
+            <DataAnnotationsValidator />
+            <label>Название<InputText @bind-Value="model.Title" maxlength="150" /></label>
+            <label>Описание<InputTextArea @bind-Value="model.Description" rows="6" maxlength="5000" /></label>
+            <label>Этап
+                <InputSelect @bind-Value="model.Stage">
+                    @foreach (var stage in Enum.GetValues<ProjectStage>())
+                    {
+                        <option value="@stage">@ProjectStageText.Get(stage)</option>
+                    }
+                </InputSelect>
+            </label>
+            <label>Нужная помощь<InputTextArea @bind-Value="model.HelpNeeded" maxlength="500" /></label>
+            <label>Ссылка HTTPS<InputText @bind-Value="model.Website" maxlength="2048" /></label>
+            <ValidationSummary />
+            <button type="submit" disabled="@busy">Сохранить изменения</button>
+            <button type="button" disabled="@busy" @onclick="() => model = null">Отмена</button>
+        </EditForm>
+    }
+    @if (pending is AdminAction action)
+    {
+        <admin-confirmation>
+            <dialog aria-labelledby="action-@Id">
+                <h2 id="action-@Id">@Caption(action)?</h2>
+                <p>@(user?.Login ?? Label)</p>
+                @if (action == DeleteAccount)
+                {
+                    <p>Вход будет закрыт. Профиль, проекты, участие, задачи и комментарии сохранятся.</p>
+                }
+                @if (action is HideProject or HideComment)
+                {
+                    <p>Материал будет скрыт. Восстановить его можно в панели администратора.</p>
+                }
+                @if (Permanent)
+                {
+                    @if (action == PurgeAccount)
+                    {
+                        <p>Аккаунт, профиль, способы входа, членства, баллы, подписки и поддержка будут удалены. Логин освободится.</p>
+                        <p>Проекты, новости, комментарии и жалобы сохранятся под именем «Удалённый пользователь». Задачи останутся без исполнителя.</p>
+                    }
+                    else
+                    {
+                        <p>@(action == PurgeProject
+                        ? "Удалятся обложка, новости, комментарии, жалобы, задачи, напоминания, состав команды, подписки и поддержка. Аккаунты и заработанные баллы сохранятся."
+                            : "Удалятся комментарий и жалобы на него.")</p>
+                    }
+                    <label>Восстановление невозможно. Введите <strong>УДАЛИТЬ</strong>
+                        <input @bind="answer" @bind:event="oninput" autocomplete="off" />
+                    </label>
+                }
+                <div class="choices">
+                    <button type="button" autofocus data-cancel disabled="@busy" @onclick="Cancel">Отмена</button>
+                    <button type="button" disabled="@(busy || !CanConfirm)" class="@(Permanent ? "danger" : "")"
+                            @onclick="ConfirmAsync">Подтвердить</button>
+                </div>
+            </dialog>
+        </admin-confirmation>
+    }
+    @if (error is not null)
+    {
+        <span role="alert">@error</span>
+    }
+</div>
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+    [Parameter] public string Label { get; set; } = "";
+    [Parameter] public bool Comment { get; set; }
+    [Parameter] public bool Hidden { get; set; }
+    [Parameter] public bool Profile { get; set; }
+    [Parameter] public AccountRow? Account { get; set; }
+    [Parameter] public EventCallback Changed { get; set; }
+    private AccountRow? user;
+    private CreateProjectInput? model;
+    private bool busy;
+    private string? error;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        user = Account;
+        if (Profile) await RunAsync(LoadProfileAsync);
+    }
+
+    private async Task LoadProfileAsync() => user = (await Service.AccountsAsync("", 0, Id)).SingleOrDefault();
+
+    public static string Caption(AdminAction action) => action switch
+    {
+        Block => "Заблокировать", Unblock => "Разблокировать",
+        DeleteAccount => "Удалить аккаунт", RestoreAccount => "Восстановить аккаунт",
+        HideProject => "Удалить проект", RestoreProject => "Восстановить проект",
+        HideComment => "Удалить комментарий", RestoreComment => "Восстановить комментарий",
+        PurgeAccount => "Удалить аккаунт навсегда",
+        PurgeProject => "Удалить проект навсегда", PurgeComment => "Удалить комментарий навсегда",
+        EditProject => "Изменить проект", GrantAdmin => "Назначить администратора",
+        _ => throw new ArgumentOutOfRangeException()
+    };
+
+    private RenderFragment Button(AdminAction action) => @<button type="button" disabled="@busy"
+        class="@(action is PurgeAccount or PurgeComment or PurgeProject or HideComment or HideProject or Block or DeleteAccount ? "danger" : "")"
+        @onclick="() => Request(action)">@Caption(action)</button>;
+
+    private Task EditAsync() => RunAsync(async () => model = await Service.ReadProjectAsync(Id));
+    private void SaveAsync() => Request(EditProject);
+    private AdminAction? pending;
+    private string answer = "";
+    private bool Permanent => pending is PurgeAccount or PurgeProject or PurgeComment;
+    private bool CanConfirm => !Permanent || answer.Trim() == "УДАЛИТЬ";
+
+    private void Request(AdminAction action)
+    {
+        error = null;
+        answer = "";
+        pending = action;
+    }
+
+    private void Cancel()
+    {
+        pending = null;
+        answer = "";
+    }
+
+    private Task ConfirmAsync() => RunAsync(async () =>
+    {
+        if (pending is not AdminAction action || !CanConfirm) return;
+        Cancel();
+        if (user is not null) await Service.ChangeAccountAsync(Id, action);
+        else if (action == EditProject) await Service.EditProjectAsync(Id, model!);
+        else await Service.ChangeContentAsync(Id, action);
+        model = null;
+        if (Profile && action == PurgeAccount)
+        {
+            Navigation.NavigateTo("/admin");
+            return;
+        }
+        if (Profile) await LoadProfileAsync();
+        await Changed.InvokeAsync();
+    });
+
+    private async Task RunAsync(Func<Task> work)
+    {
+        if (busy) return;
+        busy = true;
+        error = null;
+        try { await work(); }
+        catch (System.ComponentModel.DataAnnotations.ValidationException ex) { error = ex.Message; }
+        catch (UnauthorizedAccessException) { error = "Действие запрещено."; }
+        catch (ContentChangedException)
+        {
+            // Another tab already changed or removed the record.
+            await Changed.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            var code = (ex.GetBaseException() as Npgsql.PostgresException)?.SqlState;
+            Logger.LogWarning("Admin operation failed for {TargetId}: {Type} {Code}",
+                Id, ex.GetType().Name, code);
+            error = code switch
+            {
+                "23503" => "Удалению мешают связанные записи. Обновите список и повторите попытку.",
+                "42501" => "У приложения нет прав на изменение этой записи в базе.",
+                _ => "Не удалось подтвердить изменение. Проверьте соединение и обновите список."
+            };
+        }
+        finally { busy = false; }
+    }
+}

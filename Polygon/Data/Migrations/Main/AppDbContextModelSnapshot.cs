@@ -17,10 +17,40 @@ namespace Polygon.Data.Migrations.Main
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+            modelBuilder.Entity("Polygon.Data.AdminEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("action");
+
+                    b.Property<Guid?>("ActorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("TargetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("target_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_content_events");
+
+                    b.ToTable("content_events", (string)null);
+                });
 
             modelBuilder.Entity("Polygon.Data.CosmeticItem", b =>
                 {
@@ -154,7 +184,7 @@ namespace Polygon.Data.Migrations.Main
 
                     b.ToTable("point_events", null, t =>
                         {
-                            t.HasCheckConstraint("ck_point_events_type", "(event_type = 'TaskReward' AND delta > 0 AND task_id IS NOT NULL AND item_id IS NULL) OR (event_type = 'CosmeticPurchase' AND delta < 0 AND task_id IS NULL AND item_id IS NOT NULL)");
+                            t.HasCheckConstraint("ck_point_events_type", "(event_type = 'TaskReward' AND delta > 0 AND task_id IS NOT NULL AND item_id IS NULL) OR (event_type = 'ArchivedTaskReward' AND delta > 0 AND task_id IS NULL AND item_id IS NULL) OR (event_type = 'CosmeticPurchase' AND delta < 0 AND task_id IS NULL AND item_id IS NOT NULL)");
                         });
                 });
 

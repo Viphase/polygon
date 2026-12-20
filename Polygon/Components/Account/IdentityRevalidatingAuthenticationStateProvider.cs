@@ -11,9 +11,9 @@ internal sealed class IdentityRevalidatingAuthenticationStateProvider(
     IServiceScopeFactory scopeFactory)
     : RevalidatingServerAuthenticationStateProvider(loggerFactory)
 {
-    // Проверяем сессию каждые 10 минут.
+    // Отзываем доступ и в открытых вкладках.
     protected override TimeSpan RevalidationInterval =>
-        TimeSpan.FromMinutes(10);
+        TimeSpan.FromSeconds(20);
 
     protected override async Task<bool>
         ValidateAuthenticationStateAsync(
@@ -30,7 +30,7 @@ internal sealed class IdentityRevalidatingAuthenticationStateProvider(
         var user = await userManager.GetUserAsync(
             authenticationState.User);
 
-        if (user is null)
+        if (user is null || user.IsBlocked || user.IsDeleted)
         {
             return false;
         }

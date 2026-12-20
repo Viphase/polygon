@@ -35,6 +35,7 @@ builder.Services.AddDbContextFactory<AppDbContext>(options =>
 
 // Существующий сервис ленты.
 builder.Services.AddScoped<ProjectService>();
+builder.Services.AddScoped<AdminService>();
 // Сервис регистрации пользователей.
 builder.Services.AddScoped<AccountRegistrationService>();
 builder.Services.AddScoped<CurrentAccountService>();
@@ -93,7 +94,7 @@ builder.Services
 
         // Подтверждение почты не требуется.
         options.SignIn.RequireConfirmedEmail = false;
-        options.SignIn.RequireConfirmedAccount = false;
+        options.SignIn.RequireConfirmedAccount = true;
         options.SignIn.RequireConfirmedPhoneNumber = false;
 
         options.Password.RequiredLength = AccountRegistrationService.MinimumPasswordLength;
@@ -117,6 +118,10 @@ builder.Services
 // ========================================
 // 5. Cookie и разрешения
 // ========================================
+
+builder.Services.AddScoped<IUserConfirmation<ApplicationUser>, AccountAccess>();
+builder.Services.Configure<SecurityStampValidatorOptions>(options =>
+    options.ValidationInterval = TimeSpan.Zero);
 
 builder.Services.ConfigureApplicationCookie(options =>
 {
@@ -153,6 +158,13 @@ builder.Services.AddRazorComponents()
 
 var app = builder.Build();
 
+// Explicit server console command only. Do not start HTTP or run migrations here.
+if (args is ["--grant-admin", var login])
+{
+    await AdminGrant.RunAsync(app.Services, login);
+    return;
+}
+
 if (neon is not null)
 {
     await using var scope = app.Services.CreateAsyncScope();
@@ -177,6 +189,7 @@ await AuthRoleSeeder.SeedAsync(app.Services);
 // 7. Тестовые данные основной базы
 // ========================================
 
+#if DEBUG
 if (app.Environment.IsDevelopment())
 {
     var dbFactory = app.Services
@@ -184,6 +197,7 @@ if (app.Environment.IsDevelopment())
 
     await DbSeeder.SeedAsync(dbFactory);
 }
+#endif
 
 // ========================================
 // 8. HTTP middleware

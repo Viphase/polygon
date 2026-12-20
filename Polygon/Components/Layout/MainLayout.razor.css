@@ -46,7 +46,7 @@ summary img { width: 40px; height: 40px; border-radius: 50%; }
     z-index: 4;
     right: 0;
     top: 50px;
-    width: 195px;
+    width: min(230px, 90vw);
     background: var(--paper);
     border: 1px solid var(--line);
     border-radius: 16px;

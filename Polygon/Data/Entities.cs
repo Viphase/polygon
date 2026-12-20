@@ -173,7 +173,8 @@ public class Reminder
 public enum PointEventType
 {
     TaskReward,
-    CosmeticPurchase
+    CosmeticPurchase,
+    ArchivedTaskReward
 }
 
 // История начислений и списаний баллов.
