@@ -7,6 +7,7 @@ public class AppDbContext(
     DbContextOptions<AppDbContext> options)
     : DbContext(options)
 {
+    public DbSet<AdminEvent> ContentEvents => Set<AdminEvent>();
     public DbSet<ProjectInterest> Interests => Set<ProjectInterest>();
     public DbSet<ProjectUpdate> Updates => Set<ProjectUpdate>();
 
@@ -266,6 +267,8 @@ public class AppDbContext(
                     "AND delta > 0 " +
                     "AND task_id IS NOT NULL " +
                     "AND item_id IS NULL) OR " +
+                    "(event_type = 'ArchivedTaskReward' " +
+                    "AND delta > 0 AND task_id IS NULL AND item_id IS NULL) OR " +
                     "(event_type = 'CosmeticPurchase' " +
                     "AND delta < 0 " +
                     "AND task_id IS NULL " +

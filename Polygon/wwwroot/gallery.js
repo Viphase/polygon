@@ -102,4 +102,19 @@
         }
     }
     customElements.define("project-tiles", ProjectTiles);
+
+    // Native modal focus and Escape, without blocking the Blazor circuit on prompt().
+    customElements.define("admin-confirmation", class extends HTMLElement {
+        connectedCallback() {
+            queueMicrotask(() => {
+                const dialog = this.querySelector("dialog");
+                if (!dialog?.isConnected || dialog.open) return;
+                dialog.addEventListener("cancel", event => {
+                    event.preventDefault();
+                    dialog.querySelector("[data-cancel]").click();
+                });
+                dialog.showModal();
+            });
+        }
+    });
 })();

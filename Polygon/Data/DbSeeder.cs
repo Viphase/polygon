@@ -1,4 +1,5 @@
-﻿using Microsoft.EntityFrameworkCore;
+#if DEBUG
+using Microsoft.EntityFrameworkCore;
 
 namespace Polygon.Data;
 
@@ -155,4 +156,4 @@ public static class DbSeeder
         await db.SaveChangesAsync();
     }
 }
-
+#endif

@@ -12,4 +12,5 @@ public class AuthDbContext(
         IdentityRole<Guid>,
         Guid>(options)
 {
+    public DbSet<AdminEvent> AccountEvents => Set<AdminEvent>();
 }

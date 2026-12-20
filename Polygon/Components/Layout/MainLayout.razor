@@ -28,6 +28,7 @@
                             <a href="/account/settings">Личный кабинет</a>
                             @if (context.User.IsInRole(Polygon.Data.Auth.AuthRoleSeeder.AdministratorRole))
                             {
+                                <a href="/admin">Панель администратора</a>
                                 <a href="/statistics">Статистика</a>
                             }
                             <form method="post" action="/account/logout">

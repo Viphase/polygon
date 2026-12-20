@@ -1,0 +1,323 @@
+"""Windows integration check. Requires built Debug app, PostgreSQL tools, Chrome and Playwright."""
+import ctypes
+import threading
+import os
+import secrets
+import ssl
+import subprocess
+import tempfile
+import time
+import urllib.request
+from pathlib import Path
+from playwright.sync_api import sync_playwright, expect
+
+root = Path(__file__).resolve().parents[1]
+pg = Path(os.getenv("PG_BIN", r"C:\Program Files\PostgreSQL\bin"))
+url = "https://localhost:57839"
+app = ["dotnet", "bin/Debug/net10.0/Polygon.dll"]
+password = secrets.token_hex(18)
+
+
+def check_browser():
+    with sync_playwright() as engine:
+        browser = engine.chromium.launch(channel="chrome", headless=True)
+        def session():
+            page = browser.new_context(ignore_https_errors=True, base_url=url).new_page()
+            page.set_default_timeout(6500)
+            return page
+
+        def login(page, name, allowed=True):
+            page.goto("/account/login")
+            page.fill("#login-username", name)
+            page.fill("#login-password", password)
+            page.click("button[type=submit]")
+            if allowed:
+                page.wait_for_url("**/projects")
+            else:
+                expect(page.locator("#login-username")).to_be_visible()
+
+        admin, student = session(), session()
+        for login_name in ("schooladmin", "studenttest", "purgetest"):
+            student.goto("/account/register")
+            for field, value in zip(("name", "login", "password", "confirm"),
+                                    ("Ученик " + login_name, login_name, password, password)):
+                student.fill("#register-" + field, value)
+            student.click("button[type=submit]")
+            student.wait_for_url("**/account/registration-success*")
+        run(*app, "--grant-admin", "schooladmin", cwd=root / "Polygon")
+        login(admin, "schooladmin")
+        login(student, "studenttest")
+        for route in ("/admin", "/statistics"):
+            student.goto(route)
+            assert "/account/access-denied" in student.url
+            admin.goto(route)
+            assert route in admin.url
+        student.goto("/projects")
+        expect(student.locator('a[href="/admin"]')).to_have_count(0)
+        student.goto("/projects/" + project)
+        student.wait_for_timeout(550)
+        student.fill("#comments textarea", "Комментарий для проверки")
+        student.click("#comments button")
+        expect(student.get_by_text("Комментарий для проверки", exact=True)).to_be_visible()
+        print("PASS registration, route authorization and feedback")
+        admin.goto("/admin")
+        admin.wait_for_timeout(550)
+        expect(admin.locator("h1")).to_have_text("Панель администратора")
+        answers = iter(["нет", "УДАЛИТЬ", "УДАЛИТЬ", "нет", "УДАЛИТЬ"])
+        admin.add_init_script("window.confirm = window.prompt = () => { throw Error('disabled'); };")
+
+        def button(name):
+            return admin.get_by_role("button", name=name, exact=True).first
+
+        def click(name):
+            button(name).click()
+            if name not in ("Пользователи", "Найти", "Комментарии", "Проекты", "Журнал действий", "Изменить проект"):
+                dialog = admin.get_by_role("dialog")
+                expect(dialog).to_be_visible()
+                fits()
+                if name.endswith("навсегда"):
+                    answer = next(answers)
+                    dialog.locator("input").fill(answer)
+                    if answer != "УДАЛИТЬ":
+                        expect(button("Подтвердить")).to_be_disabled()
+                        click_cancel = dialog.get_by_text("Отмена")
+                        click_cancel.click()
+                        expect(dialog).not_to_be_visible()
+                        return
+                button("Подтвердить").click()
+                expect(dialog).not_to_be_visible()
+            admin.wait_for_timeout(220)
+
+        def fits():
+            assert admin.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+        fits()
+        admin.set_viewport_size({"width": 360, "height": 740})
+        fits()
+        theme = admin.locator("html").get_attribute("data-bs-theme")
+        admin.locator(".theme-toggle").click()
+        assert admin.locator("html").get_attribute("data-bs-theme") != theme
+        fits()
+        click("Пользователи")
+        expect(admin.get_by_text("Ваш аккаунт")).to_be_visible()
+        for query in ("УЧеник", "STUDENTtest"):
+            admin.fill('input[type=search]', query)
+            click("Найти")
+            expect(admin.get_by_text("Ученик studenttest", exact=True)).to_be_visible()
+        fits()
+        profile_link = admin.get_by_text("Ученик studenttest", exact=True).get_attribute("href")
+        admin.goto(profile_link)
+        admin.wait_for_timeout(550)
+        click("Заблокировать")
+        expect(button("Разблокировать")).to_be_visible()
+        student.goto("/account/settings")
+        assert "/account/login" in student.url
+        login(student, "studenttest", False)
+        admin.goto("/admin")
+        admin.wait_for_timeout(550)
+        click("Пользователи")
+        admin.fill('input[type=search]', "studenttest")
+        click("Найти")
+        click("Удалить аккаунт")
+        click("Восстановить аккаунт")
+        click("Разблокировать")
+        login(student, "studenttest")
+        click("Удалить аккаунт")
+        student.goto("/admin")
+        assert "/account/login" in student.url
+        login(student, "studenttest", False)
+        click("Восстановить аккаунт")
+        login(student, "studenttest")
+        print("PASS themes, mobile, search, block, deletion, restore and session invalidation")
+        admin.goto("/projects/" + project)
+        admin.wait_for_timeout(550)
+        click("Удалить комментарий")
+        student.goto("/projects/" + project)
+        expect(student.get_by_text("Комментарий для проверки", exact=True)).to_have_count(0)
+        admin.goto("/admin")
+        admin.wait_for_timeout(550)
+        click("Комментарии")
+        click("Восстановить комментарий")
+        admin.goto("/projects/" + project)
+        admin.wait_for_timeout(550)
+        click("Изменить проект")
+        admin.fill(".moderation label input >> nth=0", "Обновлённая работа")
+        click("Сохранить изменения")
+        expect(admin.locator("h1")).to_have_text("Обновлённая работа")
+        stale = admin.context.new_page()
+        stale.goto("/admin")
+        stale.wait_for_timeout(550)
+        stale.get_by_role("button", name="Проекты", exact=True).click()
+        expect(stale.get_by_text("Удалить проект", exact=True)).to_be_visible()
+        button("Удалить проект").click()
+        expect(admin.get_by_role("dialog")).to_be_visible()
+        admin.keyboard.press("Escape")
+        expect(admin.locator("admin-confirmation")).to_have_count(0)
+        click("Удалить проект")
+        stale.get_by_text("Удалить проект", exact=True).click()
+        stale.get_by_text("Подтвердить", exact=True).click()
+        expect(stale.get_by_text("Восстановить проект", exact=True)).to_be_visible()
+        stale.close()
+        print("PASS stale tab, Escape and blocked browser popups")
+        student.reload()
+        expect(student.locator("h1")).to_have_text("Проект недоступен")
+        assert student.request.get("/projects/" + project + "/cover").status == 404
+        student.goto("/projects")
+        expect(student.get_by_text("Обновлённая работа")).to_have_count(0)
+        admin.goto("/admin")
+        admin.wait_for_timeout(550)
+        click("Проекты")
+        click("Восстановить проект")
+        student.goto("/projects/" + project)
+        expect(student.get_by_text("Комментарий для проверки", exact=True)).to_be_visible()
+        assert student.request.get("/projects/" + project + "/cover").status == 200
+        click("Журнал действий")
+        expect(admin.get_by_text("Удалить аккаунт", exact=True).first).to_be_visible()
+        expect(admin.get_by_text("Восстановить проект", exact=True)).to_be_visible()
+        fits()
+        click("Комментарии")
+        expect(button("Удалить комментарий навсегда")).to_have_count(0)
+        sql("main", f"""insert into reports(id, reporter_id, feedback_id, reason, status, created_at)
+            select gen_random_uuid(), '{profile}', id, 'test', 'Pending', now() from feedback""")
+        click("Удалить комментарий")
+        click("Удалить комментарий навсегда")
+        assert sql("main", "select count(*) from feedback") == b"1"
+        click("Удалить комментарий навсегда")
+        expect(admin.get_by_text("Записей нет.")).to_be_visible()
+        assert sql("main", "select count(*) from feedback") == b"0"
+        assert sql("main", "select count(*) from reports") == b"0"
+        sql("main", f"""insert into feedback(id,project_id,author_id,body,created_at)
+            values(gen_random_uuid(),'{project}','{profile}','another',now());
+            insert into reports(id,reporter_id,feedback_id,reason,status,created_at)
+            select gen_random_uuid(),'{profile}',id,'test','Pending',now() from feedback;
+            insert into reports(id,reporter_id,project_id,reason,status,created_at)
+            values(gen_random_uuid(),'{profile}','{project}','test','Pending',now());
+            insert into projects(id,owner_id,title,description,stage,created_at,updated_at,is_hidden)
+            values(gen_random_uuid(),'{profile}','Other','Other','Idea',now()-interval '1 day',now(),false)""")
+        click("Проекты")
+        expect(button("Удалить проект навсегда")).to_have_count(0)
+        click("Удалить проект")
+        click("Удалить проект навсегда")
+        expect(admin.get_by_text("Обновлённая работа", exact=True)).to_have_count(0)
+        assert sql("main", "select title from projects") == b"Other"
+        for table in ["feedback", "reports", "tasks", "project_members"]:
+            assert sql("main", f"select count(*) from {table}") == b"0", table
+        assert sql("main", "select delta from point_events where task_id is null and event_type='ArchivedTaskReward'") == b"5"
+        assert sql("main", f"select count(*) from profiles where id='{profile}'") == b"1"
+        click("Журнал действий")
+        for label in ["Удалить проект навсегда", "Удалить комментарий навсегда"]:
+            expect(admin.get_by_text(label, exact=True)).to_be_visible()
+        print("PASS permanent deletion, cancellation, dependencies, rewards and audit")
+        click("Пользователи")
+        admin.fill('input[type=search]', "purgetest")
+        click("Найти")
+        expect(button("Удалить аккаунт навсегда")).to_have_count(0)
+        click("Удалить аккаунт")
+        click("Удалить аккаунт навсегда")
+        expect(button("Восстановить аккаунт")).to_be_visible()
+        click("Удалить аккаунт навсегда")
+        expect(admin.get_by_text("Записей нет.")).to_be_visible()
+        click("Журнал действий")
+        expect(admin.get_by_text("Удалить аккаунт навсегда", exact=True)).to_be_visible()
+        login(session(), "purgetest", False)
+        assert sql("main", "select count(*) from profiles where display_name like '%purgetest'") == b"0"
+        print("PASS account purge confirmation, cancellation, audit and denied login")
+        browser.close()
+        print("PASS edit, hide, restore, cover, gallery and merged audit")
+
+
+def run(*cmd, **kwargs):
+    return (subprocess.run(cmd, check=True, env=env, stdout=subprocess.DEVNULL if "start" in cmd else subprocess.PIPE,
+                          **kwargs).stdout or b"").strip()
+
+
+project = "00000000-0000-0000-0000-000000000022"
+profile = "00000000-0000-0000-0000-000000000011"
+with tempfile.TemporaryDirectory(prefix="polygon-admin-") as temp:
+    cluster = Path(temp) / "pg"
+    env = {k: v for k, v in os.environ.items() if not k.upper().startswith(
+        ("PG", "DOTNET_", "ASPNETCORE_", "CONNECTIONSTRINGS", "NEON_", "RENDER", "CUSTOMCONNSTR_", "SQLCONNSTR_", "SQLAZURECONNSTR_", "MYSQLCONNSTR_", "AUTHENTICATION__"))}
+    env.update(PGHOST="127.0.0.1", PGPORT="55873", PGUSER="polygon_test", PGPASSWORD=secrets.token_hex(24),
+               DOTNET_ENVIRONMENT="Development", ASPNETCORE_ENVIRONMENT="Development",
+               APPDATA=temp, TEMP=temp, TMP=temp, NEON_DATABASE_URL="", Logging__LogLevel__Default="Warning")
+    for key in ("Main", "Auth"):
+        env["ConnectionStrings__Polygon" + key] = (
+            f"Host=127.0.0.1;Port=55873;Username=polygon_test;Database=polygon_{key.lower()}_dev")
+    # Supply initdb with an in-memory Windows pipe, never a password file.
+    pipe = r"\\.\pipe\polygon-" + secrets.token_hex(20)
+    kernel = ctypes.windll.kernel32
+    kernel.CreateNamedPipeW.restype = ctypes.c_void_p
+    handle = ctypes.c_void_p(kernel.CreateNamedPipeW(pipe, 2, 8, 1, 512, 512, 0, None))
+    def supply_password():
+        kernel.ConnectNamedPipe(handle, None)
+        data = (env["PGPASSWORD"] + "\n").encode()
+        kernel.WriteFile(handle, data, len(data), None, None)
+        kernel.FlushFileBuffers(handle)
+        kernel.CloseHandle(handle)
+    threading.Thread(target=supply_password, daemon=True).start()
+    run(pg / "initdb.exe", "-D", cluster, "-U", "polygon_test", "-A", "scram-sha-256", "--pwfile=" + pipe,
+        "--encoding=UTF8", "--locale=C")
+    run(pg / "pg_ctl.exe", "-D", cluster, "-l", Path(temp) / "server.log", "-o", "-h 127.0.0.1 -p 55873", "-w", "start")
+    try:
+        def sql(db, query):
+            return run(pg / "psql.exe", "-XwAt", "-d", "polygon_" + db + "_dev", "-c", query)
+
+        for db in ("auth", "main"):
+            run(pg / "createdb.exe", "polygon_" + db + "_dev")
+            assert sql(db, "select inet_server_addr(),inet_server_port(),current_database()") == (
+                "127.0.0.1|55873|polygon_" + db + "_dev").encode()
+        for context, previous in (("AppDbContext", "ProjectGallery"), ("AuthDbContext", "InitialAuth")):
+            migration = ["dotnet", "ef", "database", "update", "--no-build", "--project", "Polygon", "--context", context]
+            run(*migration, previous, cwd=root)
+            if context == "AppDbContext":
+                sql("main", f"""insert into profiles(id,display_name) values('{profile}','Synthetic');
+                insert into projects(id,owner_id,title,description,stage,created_at,updated_at,is_hidden,cover)
+                values('{project}','{profile}','Sample','one two three four five six seven eight nine ten',
+                'Idea',now(),now(),false,decode('ffd8ffd9','hex'));
+                insert into project_members(project_id,profile_id,team_role,joined_at)
+                values('{project}','{profile}','Owner',now());
+                insert into tasks(id,project_id,assignee_id,title,created_at,due_at)
+                values(gen_random_uuid(),'{project}','{profile}','Task',now(),now());
+                insert into point_events(id,profile_id,task_id,event_type,delta,created_at)
+                select gen_random_uuid(),'{profile}',id,'TaskReward',5,now() from tasks""")
+            else:
+                sql("auth", f"""insert into "AspNetUsers"(id,user_name,email_confirmed,phone_number_confirmed,
+                two_factor_enabled,lockout_enabled,access_failed_count) values('{profile}','Synthetic',false,false,false,true,0)""")
+            run(*migration, cwd=root)
+        assert sql("auth", """select count(*) from "AspNetUsers" where user_name='Synthetic'
+            and not is_blocked and not is_deleted""") == b"1"
+        assert sql("main", "select count(*) from projects where title='Sample'") == b"1"
+        assert sql("main", "select count(*) from project_members m join tasks t on t.project_id=m.project_id "
+                   "and t.assignee_id=m.profile_id join point_events e on e.task_id=t.id "
+                   "where e.delta=5 and e.event_type='TaskReward'") == b"1"
+        for context in ("AppDbContext", "AuthDbContext"):
+            run("dotnet", "ef", "migrations", "has-pending-model-changes", "--no-build",
+                "--project", "Polygon", "--context", context, cwd=root)
+        print("PASS upgrade from previous migrations, memberships, task rewards and both snapshots")
+        server = subprocess.Popen([*app, "--urls", url], cwd=root / "Polygon", env=env,
+                                  stdout=subprocess.DEVNULL)
+        try:
+            for _ in range(40):
+                try:
+                    urllib.request.urlopen(url + "/health", context=ssl._create_unverified_context(), timeout=1).close()
+                    break
+                except OSError:
+                    if server.poll() is not None:
+                        raise
+                    time.sleep(.25)
+            try:
+                check_browser()
+                result = run("dotnet", "run", "--file", "tests/AdminChecks.cs", cwd=root)
+                assert b"PASS service permissions" in result
+                print("PASS service permissions, self protection, stale sessions and external login")
+            except Exception as error:
+                # Browser diagnostics can contain hidden form values.
+                import traceback
+                print(type(error).__name__, [frame.lineno for frame in traceback.extract_tb(error.__traceback__)
+                      if frame.filename == __file__])
+                raise SystemExit(1) from None
+        finally:
+            server.terminate()
+            server.wait()
+    finally:
+        run(pg / "pg_ctl.exe", "-D", cluster, "-m", "fast", "-w", "stop")
