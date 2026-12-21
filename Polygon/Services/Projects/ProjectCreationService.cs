@@ -12,10 +12,9 @@ public sealed record ProjectCreationResult(
 
 public sealed class ProjectCreationService(
     IDbContextFactory<AppDbContext> dbFactory,
-    ILogger<ProjectCreationService> logger)
+    ILogger<ProjectCreationService> logger, CurrentAccountService account)
 {
     public async Task<ProjectCreationResult> CreateAsync(
-        Guid ownerId,
         CreateProjectInput input)
     {
         // 1. Проверяем данные формы.
@@ -51,6 +50,7 @@ public sealed class ProjectCreationService(
             (bytes.Length > 2_000_000 || bytes is not [0xff, 0xd8, 0xff, ..]))
             return new(false, ErrorMessage: "Не удалось прочитать обложку.");
 
+        var ownerId = await account.RequireUserIdAsync();
         if (ownerId == Guid.Empty)
         {
             return new(false, ErrorMessage:
@@ -74,6 +74,15 @@ public sealed class ProjectCreationService(
                     "Проверьте регистрацию аккаунта.");
             }
 
+            await using var tx = await db.Database.BeginTransactionAsync();
+            List<Guid> members = [ownerId];
+            if (input.TeamId is Guid teamId)
+            {
+                await TeamService.LockAsync(db, teamId);
+                members = await db.TeamMembers.Where(m => m.TeamId == teamId && m.Accepted)
+                    .Select(m => m.ProfileId).ToListAsync();
+                if (!members.Contains(ownerId)) return new(false, ErrorMessage: "Нет доступа к этой команде.");
+            }
             DateTime now = DateTime.UtcNow;
 
             // 3. Создаём новый проект.
@@ -81,6 +90,7 @@ public sealed class ProjectCreationService(
             {
                 Id = Guid.NewGuid(),
                 OwnerId = ownerId,
+                TeamId = input.TeamId,
                 Title = title,
                 Description = description,
                 HelpNeeded = helpNeeded,
@@ -93,19 +103,19 @@ public sealed class ProjectCreationService(
                 IsHidden = false
             };
 
-            // 4. Добавляем автора в команду.
-            project.Members.Add(new ProjectMember
+            foreach (var member in members)
             {
-                ProjectId = project.Id,
-                ProfileId = ownerId,
-                TeamRole = "Owner",
-                JoinedAt = now
-            });
+                project.Members.Add(new ProjectMember
+                {
+                    ProfileId = member, TeamRole = member == ownerId ? "Owner" : "Member", JoinedAt = now
+                });
+            }
 
             // 5. Сохраняем проект и участника вместе.
             db.Projects.Add(project);
 
             await db.SaveChangesAsync();
+            await tx.CommitAsync();
 
             logger.LogInformation(
                 "Создан проект {ProjectId} автором {OwnerId}",

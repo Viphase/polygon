@@ -29,7 +29,7 @@
                 {
                     <img class="hero-cover" src="/projects/@Id/cover" alt="" />
                 }
-                <div class="stage">@ProjectStageText.Get(p.Stage) · <a href="/profiles/@p.OwnerId">@p.OwnerName</a></div>
+                <div class="stage">@ProjectStageText.Get(p.Stage) · @(p.TeamName is null ? "" : $"Команда «{p.TeamName}» · ")<a href="/profiles/@p.OwnerId">@p.OwnerName</a></div>
                 <h1>@p.Title</h1>
                 <AuthorizeView Roles="Administrator">
                     <AdminControls Id="p.Id" Label="@p.Title" Changed="RefreshAsync" @key="p.Id" />

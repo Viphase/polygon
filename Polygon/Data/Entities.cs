@@ -25,6 +25,7 @@ public class Profile
 
     [MaxLength(20)]
     public string? SchoolClass { get; set; }
+    public byte[]? Avatar { get; set; }
 
     // Проекты, которыми владеет пользователь.
     public List<Project> OwnedProjects { get; set; } = [];
@@ -37,6 +38,9 @@ public class Profile
 public class Project
 {
     public Guid Id { get; set; } = Guid.NewGuid();
+
+    public Guid? TeamId { get; set; }
+    public Team? Team { get; set; }
 
     public Guid OwnerId { get; set; }
     public Profile Owner { get; set; } = null!;

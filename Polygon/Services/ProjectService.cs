@@ -12,6 +12,7 @@ public sealed record ProjectFeedItem
     public required string Description { get; init; }
     public required ProjectStage Stage { get; init; }
     public required Guid OwnerId { get; init; }
+    public string? TeamName { get; init; }
     public required string OwnerName { get; init; }
     public required string? HelpNeeded { get; init; }
     public required DateTime CreatedAt { get; init; }
@@ -28,7 +29,7 @@ public sealed record ProjectFeedItem
 
 public sealed record ProjectMessage(Guid AuthorId, string Author, string Body, DateTime CreatedAt, ProjectStage? Stage = null, Guid Id = default);
 
-public sealed record PublicProfileDto(string DisplayName, List<ProjectFeedItem> Projects, bool HasMore);
+public sealed record PublicProfileDto(string DisplayName, bool HasAvatar, List<ProjectFeedItem> Projects, bool HasMore);
 
 public sealed record ProjectDetailsDto(
     ProjectFeedItem Project, List<string> Members, int TaskCount, int CompletedTasks,
@@ -52,6 +53,7 @@ public sealed class ProjectService(
                 Stage = p.Stage,
                 OwnerId = p.OwnerId,
                 OwnerName = p.Owner.DisplayName,
+                TeamName = p.Team == null ? null : p.Team.Name,
                 HelpNeeded = p.HelpNeeded,
                 CreatedAt = p.CreatedAt,
                 UpdatedAt = p.UpdatedAt,
@@ -79,6 +81,7 @@ public sealed class ProjectService(
             query = query.Where(p => EF.Functions.ILike(p.Title, pattern)
                 || EF.Functions.ILike(p.Description, pattern)
                 || EF.Functions.ILike(p.OwnerName, pattern)
+                || (p.TeamName != null && EF.Functions.ILike(p.TeamName, pattern))
                 || (p.HelpNeeded != null && EF.Functions.ILike(p.HelpNeeded, pattern)));
         }
         if (stages.Length > 0) query = query.Where(p => stages.Contains(p.Stage));
@@ -95,16 +98,16 @@ public sealed class ProjectService(
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
         await using var db = await dbFactory.CreateDbContextAsync();
-        var name = await db.Profiles.Where(p => p.Id == id)
-            .Select(p => p.DisplayName).SingleOrDefaultAsync();
-        if (name is null) return null;
+        var header = await db.Profiles.Where(p => p.Id == id)
+            .Select(p => new { p.DisplayName, HasAvatar = p.Avatar != null }).SingleOrDefaultAsync();
+        if (header is null) return null;
 
         var projects = await Cards(db, await account.GetUserIdAsync(), id)
             .OrderByDescending(p => p.CreatedAt).ThenBy(p => p.Id)
             .Take(limit + 1).ToListAsync();
         var hasMore = projects.Count > limit;
         if (hasMore) projects.RemoveAt(limit);
-        return new(name, projects, hasMore);
+        return new(header.DisplayName, header.HasAvatar, projects, hasMore);
     }
 
     public async Task<ProjectDetailsDto?> GetProjectAsync(Guid id)

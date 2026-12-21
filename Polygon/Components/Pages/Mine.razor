@@ -1,3 +1,10 @@
 @page "/mine"
 
-<ProjectGallery Route="mine" />
+<AuthorizeView>
+    <Authorized>
+        <ProfileShell Title="Мои проекты">
+            <ProjectGallery Route="mine" />
+        </ProfileShell>
+    </Authorized>
+    <NotAuthorized><ProjectGallery Route="mine" /></NotAuthorized>
+</AuthorizeView>

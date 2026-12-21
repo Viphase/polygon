@@ -6,7 +6,7 @@
 <PageTitle>@Title — Polygon</PageTitle>
 <section class="gallery">
     <div class="gallery-tools">
-        <h1 class="visually-hidden">@Title</h1>
+        @if (!Mine || guest) { <h1 class="visually-hidden">@Title</h1> }
         <form class="search" @onsubmit="Apply" @onsubmit:preventDefault>
             <button type="submit" class="icon-btn" aria-label="Искать">
                 <svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>

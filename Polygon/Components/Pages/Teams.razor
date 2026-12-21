@@ -1,0 +1,112 @@
+@page "/account/teams"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@inject TeamService Service
+
+<PageTitle>Команды — Polygon</PageTitle>
+<ProfileShell Title="Команды">
+    <section class="creator">
+        <h2>Новая команда</h2>
+        <p>Соберите участников, чтобы вместе создавать проекты и публиковать новости.</p>
+        <form @onsubmit="CreateAsync" @onsubmit:preventDefault>
+            <input aria-label="Название команды" placeholder="Название команды" required minlength="2" maxlength="60"
+                   @bind="name" @bind:event="oninput" />
+            <button class="action" disabled="@busy">Создать команду</button>
+        </form>
+    </section>
+    @if (failed)
+    {
+        <button class="secondary" @onclick="RefreshAsync">Загрузить повторно</button>
+    }
+    @if (error != null && active == null) { <p role="alert" class="validation-message">@error</p> }
+    @if (teams.Any(t => !t.Accepted))
+    {
+        <h2>Приглашения</h2>
+        @foreach (var team in teams.Where(t => !t.Accepted))
+        {
+            <section class="invite" @key="team.Id">
+                <div><strong>@team.Name</strong><small>Приглашает @team.People.FirstOrDefault(p => p.Id == team.OwnerId)?.Name</small></div>
+                <button class="action" disabled="@busy" @onclick="() => RespondAsync(team.Id, true)">Принять</button>
+                <button class="secondary" disabled="@busy" @onclick="() => RespondAsync(team.Id, false)">Отклонить</button>
+            </section>
+        }
+    }
+    <h2>Мои команды · @teams.Count(t => t.Accepted)</h2>
+    @if (!busy && !failed && !teams.Any(t => t.Accepted))
+    {
+        <p>Создайте команду или сообщите свой логин её организатору. Приглашение появится здесь.</p>
+    }
+    <div class="boards">
+        @foreach (var team in teams.Where(t => t.Accepted))
+        {
+            <article @key="team.Id">
+                <header>
+                    <div class="mark" aria-hidden="true">
+                        <svg viewBox="0 0 24 24"><path d="M4 7l8-4 8 4-8 4zM4 12l8 4 8-4M4 17l8 4 8-4"/></svg>
+                    </div>
+                    <div><h3>@team.Name</h3><small>Участники · @team.People.Count(p => p.Accepted)</small></div>
+                </header>
+                <ul>
+                    @foreach (var person in team.People)
+                    {
+                        <li>
+                            <a href="/profiles/@person.Id"><img src="/profiles/@person.Id/avatar" alt="" />@person.Name</a>
+                            @if (!person.Accepted) { <small>Приглашён</small> }
+                            else if (person.Id == team.OwnerId) { <small>Организатор</small> }
+                        </li>
+                    }
+                </ul>
+                @if (team.IsOwner)
+                {
+                    <form @onsubmit="() => InviteAsync(team.Id)" @onsubmit:preventDefault>
+                        <input aria-label="Логин участника" placeholder="Логин участника" maxlength="256" required
+                               value="@logins.GetValueOrDefault(team.Id)" @oninput="e => logins[team.Id] = e.Value?.ToString() ?? string.Empty" />
+                        <button class="secondary" disabled="@busy">Пригласить</button>
+                    </form>
+                    @if (active == team.Id && error != null) { <p role="alert" class="validation-message">@error</p> }
+                }
+                <a class="new-project" href="/projects/create?team=@team.Id">＋ Создать проект</a>
+            </article>
+        }
+    </div>
+</ProfileShell>
+
+@code {
+    private List<TeamInfo> teams = [];
+    private readonly Dictionary<Guid, string> logins = [];
+    private string name = "";
+    private string? error;
+    private bool busy, failed;
+    private Guid? active;
+
+    protected override Task OnInitializedAsync() => RefreshAsync();
+    private Task RefreshAsync() => RunAsync(null);
+    private Task CreateAsync() => RunAsync(async () =>
+    {
+        await Service.CreateAsync(name);
+        name = "";
+    });
+    private Task RespondAsync(Guid id, bool accept) => RunAsync(() => Service.RespondAsync(id, accept));
+    private Task InviteAsync(Guid id) => RunAsync(async () =>
+    {
+        await Service.InviteAsync(id, logins.GetValueOrDefault(id, ""));
+        logins.Remove(id);
+    }, id);
+
+    private async Task RunAsync(Func<Task>? action, Guid? teamId = null)
+    {
+        if (busy) return;
+        busy = true;
+        active = teamId;
+        failed = false;
+        error = null;
+        try
+        {
+            if (action != null) await action();
+            teams = await Service.ListAsync();
+        }
+        catch (System.ComponentModel.DataAnnotations.ValidationException ex) { error = ex.Message; }
+        catch (UnauthorizedAccessException) { error = "Действие недоступно. Обновите список команд."; failed = true; }
+        catch (Exception) { error = "Не удалось обновить команды. Загрузите список повторно."; failed = true; }
+        finally { busy = false; }
+    }
+}

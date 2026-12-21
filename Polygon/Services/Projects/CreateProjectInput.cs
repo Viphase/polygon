@@ -5,6 +5,7 @@ namespace Polygon.Services.Projects;
 
 public sealed class CreateProjectInput
 {
+    public Guid? TeamId { get; set; }
     public byte[]? Cover { get; set; }
     public string? Website { get; set; }
     public Polygon.Data.ProjectStage Stage { get; set; }

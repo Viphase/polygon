@@ -7,6 +7,8 @@ public class AppDbContext(
     DbContextOptions<AppDbContext> options)
     : DbContext(options)
 {
+    public DbSet<Team> Teams => Set<Team>();
+    public DbSet<TeamMember> TeamMembers => Set<TeamMember>();
     public DbSet<AdminEvent> ContentEvents => Set<AdminEvent>();
     public DbSet<ProjectInterest> Interests => Set<ProjectInterest>();
     public DbSet<ProjectUpdate> Updates => Set<ProjectUpdate>();
@@ -50,6 +52,17 @@ public class AppDbContext(
         ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+
+        modelBuilder.Entity<Team>(entity =>
+        {
+            entity.HasOne<Profile>().WithMany().HasForeignKey(t => t.OwnerId).OnDelete(DeleteBehavior.SetNull);
+        });
+        modelBuilder.Entity<TeamMember>(entity =>
+        {
+            entity.HasKey(m => new { m.TeamId, m.ProfileId });
+            entity.HasOne(m => m.Profile).WithMany().HasForeignKey(m => m.ProfileId);
+            entity.HasOne(m => m.Team).WithMany(t => t.Members).HasForeignKey(m => m.TeamId);
+        });
 
         modelBuilder.Entity<ProjectInterest>(entity =>
         {

@@ -194,6 +194,16 @@ public sealed class AdminService(CurrentAccountService current, IServiceScopeFac
         await db.ProfileCosmetics.Where(c => c.ProfileId == id).ExecuteDeleteAsync();
         await db.PointEvents.Where(e => e.ProfileId == id).ExecuteDeleteAsync();
         await db.Interests.Where(i => i.ProfileId == id).ExecuteDeleteAsync();
+        // A surviving member takes over invitations when the team creator is purged.
+        var owned = await db.Teams.Where(t => t.OwnerId == id).OrderBy(t => t.Id).ToListAsync();
+        foreach (var team in owned)
+        {
+            await TeamService.LockAsync(db, team.Id);
+            team.OwnerId = await db.TeamMembers.Where(m => m.TeamId == team.Id && m.Accepted && m.ProfileId != id)
+                .OrderBy(m => m.ProfileId).Select(m => (Guid?)m.ProfileId).FirstOrDefaultAsync();
+            if (team.OwnerId == null)
+                await db.TeamMembers.Where(m => m.TeamId == team.Id && !m.Accepted).ExecuteDeleteAsync();
+        }
         db.Profiles.Remove(profile);
         await db.SaveChangesAsync();
         await tx.CommitAsync();

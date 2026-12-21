@@ -28,28 +28,14 @@
 }
 else
 {
-    <div class="settings-layout">
-
-        <!-- Левая часть: карточка пользователя -->
-        <aside class="settings-profile-card">
-
-            <img src="/images/avatar-orbit.png"
-                 alt="Аватар Polygon"
-                 class="settings-avatar" />
-
-            <h1>@displayName</h1>
-
-            <p class="settings-username">
-                @(hasPassword ? (login.Contains('@') ? login : $"@{login}") : "Google")
-            </p>
-
-            <a href="/mine">Мои проекты</a>
-        </aside>
-
-        <!-- Правая часть: настройки -->
+    <ProfileShell Title="Мой профиль">
         <div class="settings-main">
 
-            @if (Saved == "profile")
+            @if (Saved == "avatar")
+            {
+                <div class="settings-success" role="status">Фото профиля обновлено.</div>
+            }
+            else if (Saved == "profile")
             {
                 <div class="settings-success" role="status">
                     Имя успешно изменено.
@@ -65,7 +51,7 @@ else
             <!-- Настройки профиля -->
             <section class="settings-panel">
 
-                <h2>Мой профиль</h2>
+                <AvatarEditor Id="user.Id" HasAvatar="hasAvatar" @rendermode="InteractiveServer" />
 
                 <p class="settings-description">
                     Здесь можно изменить имя,
@@ -98,11 +84,8 @@ else
                     <ValidationMessage
                         For="@(() => ProfileForm!.DisplayName)" />
 
-                    @if (hasPassword)
-                    {
-                        <label for="profile-login">Логин</label>
-                        <input id="profile-login" class="settings-input" value="@login" readonly />
-                    }
+                    <label for="profile-login">Логин для приглашений в команды</label>
+                    <input id="profile-login" class="settings-input" value="@login" readonly />
 
                     <button type="submit"
                             class="settings-button">
@@ -198,7 +181,7 @@ else
 
         </div>
 
-    </div>
+    </ProfileShell>
 }
 
 @code {
@@ -219,7 +202,7 @@ else
 
     private string login = "";
     private string displayName = "";
-    private bool hasPassword;
+    private bool hasPassword, hasAvatar;
 
     private string? profileError;
     private string? passwordError;
@@ -247,8 +230,11 @@ else
 
         var profile = await db.Profiles
             .AsNoTracking()
-            .FirstOrDefaultAsync(p => p.Id == user.Id);
+            .Where(p => p.Id == user.Id)
+            .Select(p => new { p.DisplayName, HasAvatar = p.Avatar != null })
+            .FirstOrDefaultAsync();
 
+        hasAvatar = profile?.HasAvatar == true;
         displayName = profile?.DisplayName ?? login;
 
         // Сохраняем ввод при ошибке в форме имени.
