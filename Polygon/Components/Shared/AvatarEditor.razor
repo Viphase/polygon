@@ -1,0 +1,74 @@
+@inject ProfileService Profiles
+@inject NavigationManager Navigation
+
+<div class="avatar-editor">
+    <img src="@(preview ?? $"/profiles/{Id}/avatar")" alt="Фото профиля" />
+    <div>
+        <div class="controls">
+            <label class="secondary">
+                Изменить фото
+                <InputFile aria-label="Выбрать аватар" accept="image/jpeg,image/png,image/webp" OnChange="ChooseAsync" disabled="@busy" />
+            </label>
+            @if (preview != null)
+            {
+                <button type="button" class="action" disabled="@busy" @onclick="SaveAsync">Сохранить фото</button>
+                <button type="button" disabled="@busy" @onclick="Reset">Отмена</button>
+            }
+            else if (HasAvatar)
+            {
+                <button type="button" disabled="@busy" @onclick="SaveAsync">Убрать фото</button>
+            }
+        </div>
+        <small>JPEG, PNG или WebP до 10 МБ</small>
+        @if (error != null) { <p role="alert" class="validation-message">@error</p> }
+    </div>
+</div>
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+    [Parameter] public bool HasAvatar { get; set; }
+    private string? preview, error;
+    private byte[]? photo;
+    private bool busy;
+
+    private void Reset() { photo = null; preview = error = null; }
+
+    private async Task ChooseAsync(InputFileChangeEventArgs args)
+    {
+        if (busy) return;
+        Reset();
+        var file = args.File;
+        if (file.Size is < 1 or > 10_000_000 || file.ContentType is not ("image/jpeg" or "image/png" or "image/webp"))
+        {
+            error = "Выберите JPEG, PNG или WebP до 10 МБ.";
+            return;
+        }
+        busy = true;
+        try
+        {
+            var image = await file.RequestImageFileAsync("image/jpeg", 512, 512);
+            await using var stream = image.OpenReadStream(400_000);
+            using var buffer = new MemoryStream();
+            await stream.CopyToAsync(buffer);
+            var data = buffer.ToArray();
+            if (data is not [0xff, 0xd8, 0xff, .., 0xff, 0xd9]) throw new InvalidDataException();
+            photo = data;
+            preview = "data:image/jpeg;base64," + Convert.ToBase64String(data);
+        }
+        catch (Exception) { error = "Не удалось открыть фото. Выберите другое изображение."; }
+        finally { busy = false; }
+    }
+
+    private async Task SaveAsync()
+    {
+        if (busy) return;
+        busy = true;
+        try
+        {
+            await Profiles.SetAvatarAsync(photo);
+            Navigation.NavigateTo("/account/settings?saved=avatar", forceLoad: true);
+        }
+        catch (Exception) { error = "Не удалось сохранить фото. Повторите попытку."; }
+        finally { busy = false; }
+    }
+}

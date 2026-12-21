@@ -195,6 +195,10 @@ namespace Polygon.Data.Migrations.Main
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<byte[]>("Avatar")
+                        .HasColumnType("bytea")
+                        .HasColumnName("avatar");
+
                     b.Property<string>("DisplayName")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -283,6 +287,10 @@ namespace Polygon.Data.Migrations.Main
                         .HasColumnType("character varying(30)")
                         .HasColumnName("stage");
 
+                    b.Property<Guid?>("TeamId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("team_id");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasMaxLength(150)
@@ -309,6 +317,9 @@ namespace Polygon.Data.Migrations.Main
 
                     b.HasIndex("Stage")
                         .HasDatabaseName("ix_projects_stage");
+
+                    b.HasIndex("TeamId")
+                        .HasDatabaseName("ix_projects_team_id");
 
                     b.ToTable("projects", (string)null);
                 });
@@ -621,6 +632,55 @@ namespace Polygon.Data.Migrations.Main
                         });
                 });
 
+            modelBuilder.Entity("Polygon.Data.Team", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("name");
+
+                    b.Property<Guid?>("OwnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_teams");
+
+                    b.HasIndex("OwnerId")
+                        .HasDatabaseName("ix_teams_owner_id");
+
+                    b.ToTable("teams", (string)null);
+                });
+
+            modelBuilder.Entity("Polygon.Data.TeamMember", b =>
+                {
+                    b.Property<Guid>("TeamId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("team_id");
+
+                    b.Property<Guid>("ProfileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("profile_id");
+
+                    b.Property<bool>("Accepted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("accepted");
+
+                    b.HasKey("TeamId", "ProfileId")
+                        .HasName("pk_team_members");
+
+                    b.HasIndex("ProfileId")
+                        .HasDatabaseName("ix_team_members_profile_id");
+
+                    b.ToTable("team_members", (string)null);
+                });
+
             modelBuilder.Entity("Polygon.Data.Feedback", b =>
                 {
                     b.HasOne("Polygon.Data.Profile", "Author")
@@ -700,7 +760,14 @@ namespace Polygon.Data.Migrations.Main
                         .IsRequired()
                         .HasConstraintName("fk_projects_profiles_owner_id");
 
+                    b.HasOne("Polygon.Data.Team", "Team")
+                        .WithMany()
+                        .HasForeignKey("TeamId")
+                        .HasConstraintName("fk_projects_teams_team_id");
+
                     b.Navigation("Owner");
+
+                    b.Navigation("Team");
                 });
 
             modelBuilder.Entity("Polygon.Data.ProjectInterest", b =>
@@ -866,6 +933,36 @@ namespace Polygon.Data.Migrations.Main
                     b.Navigation("Reporter");
                 });
 
+            modelBuilder.Entity("Polygon.Data.Team", b =>
+                {
+                    b.HasOne("Polygon.Data.Profile", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_teams_profiles_owner_id");
+                });
+
+            modelBuilder.Entity("Polygon.Data.TeamMember", b =>
+                {
+                    b.HasOne("Polygon.Data.Profile", "Profile")
+                        .WithMany()
+                        .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_team_members_profiles_profile_id");
+
+                    b.HasOne("Polygon.Data.Team", "Team")
+                        .WithMany("Members")
+                        .HasForeignKey("TeamId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_team_members_teams_team_id");
+
+                    b.Navigation("Profile");
+
+                    b.Navigation("Team");
+                });
+
             modelBuilder.Entity("Polygon.Data.Profile", b =>
                 {
                     b.Navigation("Memberships");
@@ -883,6 +980,11 @@ namespace Polygon.Data.Migrations.Main
             modelBuilder.Entity("Polygon.Data.ProjectMember", b =>
                 {
                     b.Navigation("AssignedTasks");
+                });
+
+            modelBuilder.Entity("Polygon.Data.Team", b =>
+                {
+                    b.Navigation("Members");
                 });
 #pragma warning restore 612, 618
         }

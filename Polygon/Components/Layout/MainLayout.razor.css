@@ -40,7 +40,7 @@
 .profile-menu { position: relative; }
 summary { list-style: none; }
 summary::-webkit-details-marker { display: none; }
-summary img { width: 40px; height: 40px; border-radius: 50%; }
+summary img { object-fit: cover; width: 40px; height: 40px; border-radius: 50%; }
 .flyout {
     position: absolute;
     z-index: 4;

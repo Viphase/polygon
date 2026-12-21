@@ -1,12 +1,5 @@
-.settings-layout { display: grid; grid-template-columns: 220px minmax(0, 590px); justify-content: center; gap: 7%; margin: 48px auto; }
-.settings-profile-card { text-align: center; }
-.settings-avatar { width: 108px; height: 108px; border-radius: 50%; object-fit: cover; }
-.settings-profile-card h1 { font-size: 23px; margin: 16px 0 4px; }
-.settings-username { color: var(--muted); overflow-wrap: anywhere; }
-.settings-profile-card a { font-weight: 700; font-size: 14px; }
-.settings-panel { padding-bottom: 48px; }
-.settings-success { color: var(--accent); margin-bottom: 20px; }
-@media (max-width: 730px) {
-    .settings-layout { display: block; margin: 24px auto; }
-    .settings-profile-card { margin-bottom: 36px; }
-}
+.settings-main { max-width:680px; }
+.settings-panel { padding:clamp(18px,3vw,32px); margin-bottom:22px; border:1px solid var(--line); border-radius:26px; }
+.settings-success { color:var(--accent); margin-bottom:20px; }
+.settings-panel ::deep .settings-button { border-radius:28px; justify-self:start; padding-inline:24px; }
+.settings-panel ::deep input[readonly] { background:var(--subtle); color:var(--secondary); }

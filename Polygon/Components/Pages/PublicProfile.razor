@@ -10,8 +10,8 @@
     {
         <header>
             <div class="avatar" aria-hidden="true">
-                <img src="/images/avatar-orbit.png" alt="" />
-                <span>@Initials(profile.DisplayName)</span>
+                <img src="/profiles/@Id/avatar" alt="" />
+                @if (!profile.HasAvatar) { <span>@Initials(profile.DisplayName)</span> }
             </div>
             <h1>@profile.DisplayName</h1>
         </header>

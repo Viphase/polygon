@@ -35,6 +35,8 @@ builder.Services.AddDbContextFactory<AppDbContext>(options =>
 
 // Существующий сервис ленты.
 builder.Services.AddScoped<ProjectService>();
+builder.Services.AddScoped<TeamService>();
+builder.Services.AddScoped<ProfileService>();
 builder.Services.AddScoped<AdminService>();
 // Сервис регистрации пользователей.
 builder.Services.AddScoped<AccountRegistrationService>();
@@ -236,6 +238,14 @@ app.UseAntiforgery();
 app.MapGet("/health", () => Results.Ok());
 app.MapStaticAssets();
 app.MapPolygonGoogle();
+app.MapGet("/profiles/{id:guid}/avatar", async (Guid id, ProfileService profiles, HttpContext http) =>
+{
+    var image = await profiles.GetAvatarAsync(id);
+    http.Response.Headers.XContentTypeOptions = "nosniff";
+    http.Response.Headers.CacheControl = "no-store";
+    return image is null ? Results.Redirect("/images/avatar-orbit.png") : Results.File(image, "image/jpeg");
+});
+
 app.MapGet("/projects/{id:guid}/cover", async (Guid id, IDbContextFactory<AppDbContext> factory, HttpContext http) =>
 {
     await using var db = await factory.CreateDbContextAsync();

@@ -222,8 +222,84 @@ def check_browser():
         login(session(), "purgetest", False)
         assert sql("main", "select count(*) from profiles where display_name like '%purgetest'") == b"0"
         print("PASS account purge confirmation, cancellation, audit and denied login")
+        check_profiles(admin, student)
         browser.close()
         print("PASS edit, hide, restore, cover, gallery and merged audit")
+
+
+def check_profiles(admin, student):
+    def visit(page, path):
+        page.goto(path)
+        page.wait_for_timeout(650)
+
+    def fits(page):
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+    def press(page, name):
+        page.get_by_role("button", name=name, exact=True).click()
+        page.wait_for_timeout(300)
+
+    visit(admin, "/account/settings")
+    expect(admin.locator("h1")).to_have_text("Мой профиль")
+    fits(admin)
+    upload = admin.locator('input[type=file]')
+    upload.set_input_files({"name": "bad.txt", "mimeType": "text/plain", "buffer": b"bad"})
+    expect(admin.locator(".avatar-editor [role=alert]")).to_be_visible()
+    upload.set_input_files(root / "Polygon/Data/Demo/robot.jpg")
+    press(admin, "Сохранить фото")
+    admin.wait_for_url("**/account/settings?saved=avatar")
+    avatar = admin.locator(".avatar-editor img").get_attribute("src")
+    assert admin.request.get(avatar).headers["content-type"] == "image/jpeg"
+    visit(student, avatar.removesuffix("/avatar"))
+    assert student.locator(".avatar img").get_attribute("src") == avatar
+    admin.wait_for_timeout(600)
+    press(admin, "Убрать фото")
+    expect(admin.locator(".avatar-editor")).to_be_visible()
+    assert admin.request.get(avatar).url.endswith("/images/avatar-orbit.png")
+    print("PASS profile, avatar validation, upload, public display and reset")
+    admin.get_by_role("navigation", name="Личный кабинет").get_by_text("Команды").click()
+    admin.wait_for_timeout(650)
+    admin.fill('input[aria-label="Название команды"]', "Studio Purple")
+    press(admin, "Создать команду")
+    expect(admin.locator("h3")).to_have_text("Studio Purple")
+    admin.fill('input[aria-label="Логин участника"]', "studenttest")
+    press(admin, "Пригласить")
+    expect(admin.get_by_text("Приглашён", exact=True)).to_be_visible()
+    fits(admin)
+    admin.locator("a.new-project").click()
+    admin.wait_for_timeout(500)
+    assert admin.locator(".editor select").first.input_value()
+    admin.fill(".editor input[maxlength='150']", "Shared studio")
+    admin.locator(".editor textarea").first.fill("Создаём новый проект вместе с командой и проверяем доступ всех участников")
+    admin.locator(".editor button[type=submit]").click()
+    expect(admin.locator("h1")).to_have_text("Shared studio")
+    expect(admin.locator(".stage").first).to_contain_text("Studio Purple")
+    visit(student, "/mine")
+    expect(student.get_by_text("Shared studio", exact=True)).to_have_count(0)
+    visit(student, "/account/teams")
+    press(student, "Принять")
+    expect(student.locator("h3")).to_have_text("Studio Purple")
+    expect(student.get_by_text("Пригласить", exact=True)).to_have_count(0)
+    fits(student)
+    student.get_by_role("navigation", name="Личный кабинет").get_by_text("Мои проекты").click()
+    expect(student.locator(".work h2")).to_have_text("Shared studio")
+    for path in ("/projects?q=Studio", "/following?q=Studio", "/mine?q=Studio"):
+        visit(student, path)
+        assert student.locator("input[type=search]").input_value() == "Studio"
+        if not path.startswith("/following"):
+            expect(student.get_by_text("Shared studio", exact=True)).to_be_visible()
+        fits(student)
+    visit(admin, "/mine")
+    fits(admin)
+    visit(admin, "/account/teams")
+    fits(admin)
+    expect(admin.get_by_text("Приглашён", exact=True)).to_have_count(0)
+    visit(student, "/projects/create")
+    student.locator(".editor details summary").click()
+    student.fill(".editor details input", "Inline team")
+    press(student, "Создать и выбрать")
+    expect(student.locator(".editor select").first.locator("option:checked")).to_contain_text("Inline team")
+    print("PASS mobile and desktop team invitations, team publishing, membership and galleries")
 
 
 def run(*cmd, **kwargs):
@@ -286,7 +362,10 @@ with tempfile.TemporaryDirectory(prefix="polygon-admin-") as temp:
             run(*migration, cwd=root)
         assert sql("auth", """select count(*) from "AspNetUsers" where user_name='Synthetic'
             and not is_blocked and not is_deleted""") == b"1"
-        assert sql("main", "select count(*) from projects where title='Sample'") == b"1"
+        assert sql("main", f"""select count(*) from projects p join profiles u on p.owner_id=u.id
+            where p.id='{project}' and u.id='{profile}' and p.title='Sample'
+            and p.team_id is null and u.avatar is null and p.cover=decode('ffd8ffd9','hex')""") == b"1"
+        assert sql("main", "select count(*) from teams") == b"0"
         assert sql("main", "select count(*) from project_members m join tasks t on t.project_id=m.project_id "
                    "and t.assignee_id=m.profile_id join point_events e on e.task_id=t.id "
                    "where e.delta=5 and e.event_type='TaskReward'") == b"1"

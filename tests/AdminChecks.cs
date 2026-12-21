@@ -9,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Polygon.Data;
 using Polygon.Data.Auth;
 using Polygon.Services;
+using Polygon.Services.Projects;
 
 // Run only from admin_browser.py, against its temporary cluster.
 if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("NEON_DATABASE_URL")) ||
@@ -35,6 +36,9 @@ services.AddIdentityCore<ApplicationUser>(o => o.SignIn.RequireConfirmedAccount 
 services.AddScoped<IUserConfirmation<ApplicationUser>, AccountAccess>();
 services.AddScoped<CurrentAccountService>();
 services.AddScoped<AdminService>();
+services.AddScoped<TeamService>();
+services.AddScoped<ProjectCreationService>();
+services.AddScoped<ProjectService>();
 var state = new TestSession();
 services.AddSingleton<AuthenticationStateProvider>(state);
 await using var provider = services.BuildServiceProvider();
@@ -62,7 +66,7 @@ if (!(await manager.AddToRoleAsync(student, "Moderator")).Succeeded) throw new E
 state.User = await signIn.CreateUserPrincipalAsync(student);
 await Denied(() => service.RequireAdminAsync());
 state.User = principal;
-var visible = (await service.ContentAsync(false, 0)).Single();
+var visible = (await service.ContentAsync(false, 0)).Single(p => p.Title == "Other");
 try
 {
     await service.ChangeContentAsync(visible.Id, AdminAction.PurgeProject);
@@ -95,6 +99,39 @@ foreach (var action in new[] { AdminAction.Block, AdminAction.DeleteAccount })
     state.User = principal;
 }
 await using var db = await sp.GetRequiredService<IDbContextFactory<AppDbContext>>().CreateDbContextAsync();
+var teams = sp.GetRequiredService<TeamService>();
+var creation = sp.GetRequiredService<ProjectCreationService>();
+var projects = sp.GetRequiredService<ProjectService>();
+await teams.CreateAsync("Independent");
+var teamId = (await teams.ListAsync()).Single(t => t.Name == "Independent").Id;
+await teams.InviteAsync(teamId, "studenttest");
+await Denied(() => teams.RespondAsync(teamId, true));
+await using var studentScope = provider.CreateAsyncScope();
+var freshManager = studentScope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+var freshSignIn = studentScope.ServiceProvider.GetRequiredService<SignInManager<ApplicationUser>>();
+state.User = await freshSignIn.CreateUserPrincipalAsync((await freshManager.FindByIdAsync(student.Id.ToString()))!);
+await Denied(() => teams.InviteAsync(teamId, "schooladmin"));
+var input = new CreateProjectInput { TeamId = teamId, Title = "Test project",
+    Description = "This is a valid description of our new team project for testing." };
+if ((await creation.CreateAsync(input)).Succeeded) throw new Exception("Pending member created project.");
+await teams.RespondAsync(teamId, false);
+await Denied(() => teams.RespondAsync(teamId, true));
+state.User = principal;
+await teams.InviteAsync(teamId, "studenttest");
+var studentPrincipal = await freshSignIn.CreateUserPrincipalAsync((await freshManager.FindByIdAsync(student.Id.ToString()))!);
+state.User = studentPrincipal;
+await teams.RespondAsync(teamId, true);
+var shared = await creation.CreateAsync(input);
+if (!shared.Succeeded || await db.ProjectMembers.CountAsync(m => m.ProjectId == shared.ProjectId) != 2)
+    throw new Exception("Missing team member.");
+input.TeamId = null;
+var personal = await creation.CreateAsync(input);
+if (!personal.Succeeded || await db.ProjectMembers.CountAsync(m => m.ProjectId == personal.ProjectId) != 1)
+    throw new Exception("Personal project leaked.");
+state.User = principal;
+await projects.PublishAsync(shared.ProjectId!.Value, "News", ProjectStage.Testing, null, Guid.NewGuid());
+await Denied(() => projects.PublishAsync(personal.ProjectId!.Value, "News", ProjectStage.Testing, null, Guid.NewGuid()));
+Console.WriteLine("PASS team authorization and personal isolation");
 var work = new Project { OwnerId = student.Id, Title = "Shared work", Description = "Synthetic" };
 db.Projects.Add(work);
 db.ProjectMembers.Add(new ProjectMember { ProjectId = work.Id, ProfileId = student.Id });

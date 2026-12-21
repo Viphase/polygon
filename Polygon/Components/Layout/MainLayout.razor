@@ -23,9 +23,10 @@
             <AuthorizeView>
                 <Authorized>
                     <details class="profile-menu">
-                        <summary aria-label="Мой аккаунт"><img src="/images/avatar-orbit.png" alt="" /></summary>
+                        <summary aria-label="Мой аккаунт"><img src="/profiles/@(context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value)/avatar" alt="" /></summary>
                         <div class="flyout">
                             <a href="/account/settings">Личный кабинет</a>
+                            <a href="/account/teams">Команды</a>
                             @if (context.User.IsInRole(Polygon.Data.Auth.AuthRoleSeeder.AdministratorRole))
                             {
                                 <a href="/admin">Панель администратора</a>

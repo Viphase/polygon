@@ -1,0 +1,95 @@
+using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Polygon.Data;
+using Polygon.Data.Auth;
+using Polygon.Services.Projects;
+
+namespace Polygon.Services;
+
+public record TeamPerson(Guid Id, string Name, bool Accepted);
+public record TeamInfo(Guid Id, string Name, Guid? OwnerId, bool IsOwner, bool Accepted, List<TeamPerson> People);
+
+public sealed class TeamService(IDbContextFactory<AppDbContext> factory, CurrentAccountService account,
+    IServiceScopeFactory scopes)
+{
+    public async Task<List<TeamInfo>> ListAsync()
+    {
+        var id = await account.RequireUserIdAsync();
+        await using var db = await factory.CreateDbContextAsync();
+        return await db.TeamMembers.Where(m => m.ProfileId == id)
+            .OrderBy(m => m.Accepted).ThenBy(m => m.Team.Name).ThenBy(m => m.TeamId)
+            .Select(m => new TeamInfo(m.TeamId, m.Team.Name, m.Team.OwnerId, m.Team.OwnerId == id, m.Accepted,
+                m.Team.Members.Where(p => p.Accepted || m.Team.OwnerId == id)
+                    .OrderByDescending(p => p.ProfileId == m.Team.OwnerId).ThenBy(p => p.Profile.DisplayName)
+                    .Select(p => new TeamPerson(p.ProfileId, p.Profile.DisplayName, p.Accepted)).ToList()))
+            .ToListAsync();
+    }
+
+    public async Task<Guid> CreateAsync(string name)
+    {
+        var id = await account.RequireUserIdAsync();
+        name = name.Trim();
+        if (name.Length is < 2 or > 60 || !ProjectText.IsAllowed(name))
+            throw new ValidationException("Проверьте название команды. Допустимо от 2 до 60 символов без ненормативной лексики.");
+        await using var db = await factory.CreateDbContextAsync();
+        var team = new Team { OwnerId = id, Name = name, Members = [new TeamMember { ProfileId = id, Accepted = true }] };
+        db.Teams.Add(team);
+        await db.SaveChangesAsync();
+        return team.Id;
+    }
+
+    public async Task InviteAsync(Guid teamId, string login)
+    {
+        var id = await account.RequireUserIdAsync();
+        await using var db = await factory.CreateDbContextAsync();
+        if (!await db.Teams.AnyAsync(t => t.Id == teamId && t.OwnerId == id))
+            throw new UnauthorizedAccessException();
+
+        login = login.Trim().TrimStart('@');
+        if (login.Length is < 3 or > 256) throw new ValidationException("Введите логин участника.");
+        await using var scope = scopes.CreateAsyncScope();
+        var manager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var user = await manager.FindByNameAsync(login);
+        if (user is not { IsDeleted: false, IsBlocked: false } || !await db.Profiles.AnyAsync(p => p.Id == user.Id))
+            throw new ValidationException("Пользователь недоступен. Проверьте логин.");
+        if (user.Id == id) throw new ValidationException("Вы уже в команде.");
+        var added = await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO team_members (team_id, profile_id, accepted)
+            SELECT id, {user.Id}, false FROM teams WHERE id = {teamId} AND owner_id = {id}
+            ON CONFLICT DO NOTHING
+            """);
+        if (added == 0) throw new ValidationException("Пользователь уже в команде или приглашён.");
+    }
+
+    // Serialize acceptance with project creation to include every accepted member exactly once.
+    internal static async Task LockAsync(AppDbContext db, Guid teamId)
+    {
+        var locked = await db.Database.SqlQuery<Guid?>($"""
+            SELECT id AS "Value" FROM teams WHERE id = {teamId} FOR UPDATE
+            """).SingleOrDefaultAsync();
+        if (locked is null) throw new UnauthorizedAccessException();
+    }
+
+    public async Task RespondAsync(Guid teamId, bool accept)
+    {
+        var id = await account.RequireUserIdAsync();
+        await using var db = await factory.CreateDbContextAsync();
+        await using var tx = await db.Database.BeginTransactionAsync();
+        await LockAsync(db, teamId);
+        var invitation = await db.TeamMembers.SingleOrDefaultAsync(m => m.TeamId == teamId &&
+            m.ProfileId == id && !m.Accepted) ?? throw new UnauthorizedAccessException();
+        if (!accept) db.TeamMembers.Remove(invitation);
+        else
+        {
+            invitation.Accepted = true;
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO project_members (project_id, profile_id, team_role, joined_at)
+                SELECT id, {id}, 'Member', now() FROM projects WHERE team_id = {teamId}
+                ON CONFLICT DO NOTHING
+                """);
+        }
+        await db.SaveChangesAsync();
+        await tx.CommitAsync();
+    }
+}
