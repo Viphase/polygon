@@ -7,7 +7,7 @@ using Polygon.Services.Projects;
 
 namespace Polygon.Services;
 
-public record TeamPerson(Guid Id, string Name, bool Accepted);
+public record TeamPerson(Guid Id, string Name, bool Accepted, long Experience = 0);
 public record TeamInfo(Guid Id, string Name, Guid? OwnerId, bool IsOwner, bool Accepted, List<TeamPerson> People);
 
 public sealed class TeamService(IDbContextFactory<AppDbContext> factory, CurrentAccountService account,
@@ -22,7 +22,7 @@ public sealed class TeamService(IDbContextFactory<AppDbContext> factory, Current
             .Select(m => new TeamInfo(m.TeamId, m.Team.Name, m.Team.OwnerId, m.Team.OwnerId == id, m.Accepted,
                 m.Team.Members.Where(p => p.Accepted || m.Team.OwnerId == id)
                     .OrderByDescending(p => p.ProfileId == m.Team.OwnerId).ThenBy(p => p.Profile.DisplayName)
-                    .Select(p => new TeamPerson(p.ProfileId, p.Profile.DisplayName, p.Accepted)).ToList()))
+                    .Select(p => new TeamPerson(p.ProfileId, p.Profile.DisplayName, p.Accepted, p.Profile.Experience)).ToList()))
             .ToListAsync();
     }
 

@@ -1,4 +1,4 @@
-﻿
+
 using System.ComponentModel.DataAnnotations;
 using Microsoft.EntityFrameworkCore;
 using Polygon.Data;
@@ -117,6 +117,10 @@ public sealed class ProjectCreationService(
             // Проект, участники и задачи сохраняются одной транзакцией.
             db.Projects.Add(project);
 
+            await db.SaveChangesAsync();
+            await RewardService.QueueAsync(db, project.Id, project.Id, ownerId, RewardKind.Publication);
+            if (project.Stage == ProjectStage.Completed)
+                await RewardService.QueueAsync(db, project.Id, project.Id, ownerId, RewardKind.Completion);
             await db.SaveChangesAsync();
             await tx.CommitAsync();
 

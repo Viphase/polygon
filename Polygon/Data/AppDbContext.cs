@@ -1,4 +1,4 @@
-﻿
+
 using Microsoft.EntityFrameworkCore;
 
 namespace Polygon.Data;
@@ -7,6 +7,8 @@ public class AppDbContext(
     DbContextOptions<AppDbContext> options)
     : DbContext(options)
 {
+    public DbSet<RewardClaim> RewardClaims => Set<RewardClaim>();
+    public DbSet<RewardEntry> RewardEntries => Set<RewardEntry>();
     public DbSet<Team> Teams => Set<Team>();
     public DbSet<TeamMember> TeamMembers => Set<TeamMember>();
     public DbSet<AdminEvent> ContentEvents => Set<AdminEvent>();
@@ -52,6 +54,25 @@ public class AppDbContext(
         ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        modelBuilder.Entity<Profile>().Property(p => p.RegisteredAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
+        modelBuilder.Entity<Profile>().ToTable(t => t.HasCheckConstraint("ck_reward_balance", "experience >= 0 AND vertices >= 0"));
+        modelBuilder.Entity<RewardClaim>(e =>
+        {
+            e.Property(c => c.Kind).HasConversion<string>();
+            e.Property(c => c.Status).HasConversion<string>();
+            e.HasIndex(c => new { c.Kind, c.SourceId }).IsUnique();
+            e.HasIndex(c => c.SourceId).IsUnique().HasFilter("kind IN ('Feedback','Bug','Testing')");
+            e.HasIndex(c => new { c.Status, c.CreatedAt });
+            e.HasIndex(c => new { c.RecipientId, c.Kind, c.ReviewedAt });
+        });
+        modelBuilder.Entity<RewardEntry>(e =>
+        {
+            e.Property(r => r.Kind).HasConversion<string>();
+            e.HasIndex(r => new { r.ClaimId, r.ProfileId }).IsUnique();
+            e.HasIndex(r => r.ReversesId).IsUnique();
+            e.HasIndex(r => new { r.ProfileId, r.CreatedAt });
+            e.HasOne<RewardClaim>().WithMany().HasForeignKey(r => r.ClaimId);
+        });
 
         modelBuilder.Entity<Team>(entity =>
         {

@@ -213,15 +213,36 @@ namespace Polygon.Data.Migrations.Main
                         .HasColumnType("character varying(100)")
                         .HasColumnName("display_name");
 
+                    b.Property<long>("Experience")
+                        .HasColumnType("bigint")
+                        .HasColumnName("experience");
+
+                    b.Property<DateTime>("RegisteredAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("registered_at")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
                     b.Property<string>("SchoolClass")
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("school_class");
 
+                    b.Property<bool>("SpendingFrozen")
+                        .HasColumnType("boolean")
+                        .HasColumnName("spending_frozen");
+
+                    b.Property<long>("Vertices")
+                        .HasColumnType("bigint")
+                        .HasColumnName("vertices");
+
                     b.HasKey("Id")
                         .HasName("pk_profiles");
 
-                    b.ToTable("profiles", (string)null);
+                    b.ToTable("profiles", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_reward_balance", "experience >= 0 AND vertices >= 0");
+                        });
                 });
 
             modelBuilder.Entity("Polygon.Data.ProfileCosmetic", b =>
@@ -364,6 +385,10 @@ namespace Polygon.Data.Migrations.Main
                         .HasColumnType("boolean")
                         .HasColumnName("supported");
 
+                    b.Property<DateTime?>("SupportedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("supported_at");
+
                     b.HasKey("ProjectId", "ProfileId")
                         .HasName("pk_project_interests");
 
@@ -459,6 +484,10 @@ namespace Polygon.Data.Migrations.Main
                     b.Property<DateTime?>("SubmittedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("submitted_at");
+
+                    b.Property<Guid?>("SubmittedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("submitted_by_id");
 
                     b.Property<string>("Title")
                         .IsRequired()
@@ -673,6 +702,138 @@ namespace Polygon.Data.Migrations.Main
                         {
                             t.HasCheckConstraint("ck_reports_target", "(project_id IS NOT NULL AND feedback_id IS NULL) OR (project_id IS NULL AND feedback_id IS NOT NULL)");
                         });
+                });
+
+            modelBuilder.Entity("Polygon.Data.RewardClaim", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("ConfirmedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("confirmed_by");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("kind");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<string>("Reason")
+                        .HasColumnType("text")
+                        .HasColumnName("reason");
+
+                    b.Property<Guid>("RecipientId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("recipient_id");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reviewed_at");
+
+                    b.Property<Guid?>("ReviewerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reviewer_id");
+
+                    b.Property<Guid>("SourceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id")
+                        .HasName("pk_reward_claims");
+
+                    b.HasIndex("SourceId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_reward_claims_source_id")
+                        .HasFilter("kind IN ('Feedback','Bug','Testing')");
+
+                    b.HasIndex("Kind", "SourceId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_reward_claims_kind_source_id");
+
+                    b.HasIndex("Status", "CreatedAt")
+                        .HasDatabaseName("ix_reward_claims_status_created_at");
+
+                    b.HasIndex("RecipientId", "Kind", "ReviewedAt")
+                        .HasDatabaseName("ix_reward_claims_recipient_id_kind_reviewed_at");
+
+                    b.ToTable("reward_claims", (string)null);
+                });
+
+            modelBuilder.Entity("Polygon.Data.RewardEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("ActorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_id");
+
+                    b.Property<Guid?>("ClaimId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("claim_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<long>("Experience")
+                        .HasColumnType("bigint")
+                        .HasColumnName("experience");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("kind");
+
+                    b.Property<Guid>("ProfileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("profile_id");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("reason");
+
+                    b.Property<Guid?>("ReversesId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reverses_id");
+
+                    b.Property<long>("Vertices")
+                        .HasColumnType("bigint")
+                        .HasColumnName("vertices");
+
+                    b.HasKey("Id")
+                        .HasName("pk_reward_entries");
+
+                    b.HasIndex("ReversesId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_reward_entries_reverses_id");
+
+                    b.HasIndex("ClaimId", "ProfileId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_reward_entries_claim_id_profile_id");
+
+                    b.HasIndex("ProfileId", "CreatedAt")
+                        .HasDatabaseName("ix_reward_entries_profile_id_created_at");
+
+                    b.ToTable("reward_entries", (string)null);
                 });
 
             modelBuilder.Entity("Polygon.Data.Team", b =>
@@ -980,6 +1141,14 @@ namespace Polygon.Data.Migrations.Main
                     b.Navigation("Project");
 
                     b.Navigation("Reporter");
+                });
+
+            modelBuilder.Entity("Polygon.Data.RewardEntry", b =>
+                {
+                    b.HasOne("Polygon.Data.RewardClaim", null)
+                        .WithMany()
+                        .HasForeignKey("ClaimId")
+                        .HasConstraintName("fk_reward_entries_reward_claims_claim_id");
                 });
 
             modelBuilder.Entity("Polygon.Data.Team", b =>

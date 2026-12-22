@@ -1,9 +1,38 @@
-.avatar-editor,.controls { display:flex; align-items:center; gap:18px; flex-wrap:wrap; }
-.avatar-editor { padding:0 0 24px; border-bottom:1px solid var(--line); margin-bottom:24px; }
-img { width:104px; height:104px; border-radius:50%; object-fit:cover; }
-.controls { gap:12px; margin-bottom:5px; }
+.avatar-editor {
+    display:grid;
+    grid-template-columns:auto minmax(0,1fr);
+    column-gap:clamp(18px,3vw,42px);
+    row-gap:12px;
+    align-items:center;
+    padding:clamp(18px,3vw,36px);
+    margin-bottom:24px;
+    background:var(--subtle);
+    border-radius:26px;
+    container-type:inline-size;
+}
+.portrait { grid-row:span 2; }
+.portrait ::deep .ranked { width:clamp(136px,14vw,176px); }
+.heading,.photo-actions,.controls { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+.heading { justify-content:space-between; align-self:end; }
+h2 { font-size:clamp(25px,2.4vw,36px); margin:0; overflow-wrap:anywhere; }
+.identity { font-weight:750; font-size:14px; }
+.level { align-self:start; }
+.photo-actions { grid-column:1/-1; border-top:1px solid var(--line); padding-top:18px; margin-top:6px; }
+.controls label { background:var(--paper); }
+small { color:var(--muted); }
+p { margin:6px 0 0; }
 label { position:relative; overflow:hidden; cursor:pointer; }
 label:focus-within { outline:3px solid var(--accent); outline-offset:3px; }
 label ::deep input { position:absolute; inset:0; opacity:0; margin:0; cursor:pointer; height:100%; }
 button,label { border-radius:var(--control-radius); font-size:14px; font-weight:700; min-height:44px; }
-@media(max-width:500px) { .avatar-editor { justify-content:center; text-align:center; } .controls { justify-content:center; } }
+@container (max-width:540px) {
+    .portrait { grid-row:auto; }
+    .portrait ::deep .ranked { width:clamp(90px,27cqi,126px); }
+    .heading { align-self:center; gap:5px; }
+    .level { grid-column:1/-1; }
+    .photo-actions,.controls { justify-content:center; }
+    h2 { font-size:22px; }
+}
+@container (max-width:285px) {
+    .portrait,.heading { grid-column:1/-1; justify-self:center; justify-content:center; text-align:center; }
+}

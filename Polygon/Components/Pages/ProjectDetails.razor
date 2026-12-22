@@ -100,7 +100,7 @@
                     <h2>@(p.TeamName ?? (details.Members.Count > 1 ? "Команда" : "Автор"))</h2>
                     @foreach (var person in details.Members)
                     {
-                        <a href="/profiles/@person.Id">@person.Name</a>
+                        <a href="/profiles/@person.Id"><RankedAvatar Id="person.Id" Experience="person.Experience" /> @person.Name · @Rank.From(person.Experience).Name</a>
                     }
                     @if (!details.Members.Any(m => m.Id == p.OwnerId))
                     {
@@ -205,7 +205,7 @@
                     }
                     @foreach (var message in details.Comments)
                     {
-                        <FeedbackEntry Message="message" Changed="RefreshAsync" @key="message.Id" />
+                        <FeedbackEntry Message="message" Details="details" Changed="RefreshAsync" @key="message.Id" />
                     }
                 </section>
                 @if (p.CanEdit)
@@ -225,6 +225,10 @@
                         @if (taskError is not null)
                         {
                             <p class="validation-message" role="alert">@taskError</p>
+                        }
+                        @if (details.Tasks.Count > 0)
+                        {
+                            <small>Для награды исполнитель переводит задачу из «В работе» в «На проверке», а другой участник подтверждает её кнопкой «Готово».</small>
                         }
                         @foreach (var item in details.Tasks)
                         {

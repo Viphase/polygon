@@ -1,9 +1,19 @@
 @inject ProfileService Profiles
 @inject NavigationManager Navigation
 
-<div class="avatar-editor">
-    <img src="@(preview ?? $"/profiles/{Id}/avatar")" alt="Фото профиля" />
-    <div>
+<section class="avatar-editor" aria-label="Уровень и опыт">
+    <div class="portrait">
+        <RankedAvatar Id="Profile.Id" Experience="Profile.Experience" Size="176" Preview="@preview" />
+    </div>
+    <div class="heading">
+        <h2>@Profile.Name</h2>
+        <a class="identity" href="/profiles/@Profile.Id">Открыть профиль ↗</a>
+    </div>
+    <div class="level">
+        <RankProgress Experience="Profile.Experience" Vertices="Profile.Vertices" Expanded />
+        @if (Profile.Frozen) { <p>Расходование вертексов приостановлено</p> }
+    </div>
+    <div class="photo-actions">
         <div class="controls">
             <label class="secondary">
                 Изменить фото
@@ -14,7 +24,7 @@
                 <button type="button" class="action" disabled="@busy" @onclick="SaveAsync">Сохранить фото</button>
                 <button type="button" disabled="@busy" @onclick="Reset">Отмена</button>
             }
-            else if (HasAvatar)
+            else if (Profile.HasAvatar)
             {
                 <button type="button" disabled="@busy" @onclick="SaveAsync">Убрать фото</button>
             }
@@ -22,11 +32,10 @@
         <small>JPEG, PNG или WebP до 10 МБ</small>
         @if (error != null) { <p role="alert" class="validation-message">@error</p> }
     </div>
-</div>
+</section>
 
 @code {
-    [Parameter] public Guid Id { get; set; }
-    [Parameter] public bool HasAvatar { get; set; }
+    [Parameter, EditorRequired] public ProfileHeader Profile { get; set; } = default!;
     private string? preview, error;
     private byte[]? photo;
     private bool busy;

@@ -1,5 +1,4 @@
 @page "/profiles/{Id:guid}"
-@using System.Globalization
 @inject ProjectService Projects
 @inject ILogger<PublicProfile> Logger
 
@@ -9,11 +8,9 @@
     @if (profile is not null)
     {
         <header>
-            <div class="avatar" aria-hidden="true">
-                <img src="/profiles/@Id/avatar" alt="" />
-                @if (!profile.HasAvatar) { <span>@Initials(profile.DisplayName)</span> }
-            </div>
+            <div class="avatar"><RankedAvatar Id="Id" Experience="profile.Experience" Size="112" /></div>
             <h1>@profile.DisplayName</h1>
+            <div class="level"><RankProgress Experience="profile.Experience" Vertices="profile.Vertices" /></div>
         </header>
         <AuthorizeView Roles="Administrator">
             <AdminControls Id="Id" Profile @key="Id" />
@@ -88,7 +85,4 @@
         }
     }
 
-    private static string Initials(string name) =>
-        string.Concat(name.Split(' ', StringSplitOptions.RemoveEmptyEntries)
-            .Take(2).Select(word => StringInfo.GetNextTextElement(word))).ToUpperInvariant();
 }

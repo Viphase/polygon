@@ -1,0 +1,3 @@
+.ranked { position:relative; display:inline-block; width:var(--diameter); aspect-ratio:1; vertical-align:middle; flex:none; }
+.ranked img { position:absolute; inset:16.5%; width:67%; height:67%; object-fit:cover; border-radius:50%; }
+.ranked svg { position:absolute; inset:0; width:100%; height:100%; stroke:none; stroke-width:1; }

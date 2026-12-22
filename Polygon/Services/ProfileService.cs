@@ -3,8 +3,18 @@ using Polygon.Data;
 
 namespace Polygon.Services;
 
+public record ProfileHeader(Guid Id, string Name, bool HasAvatar, long Experience, long Vertices, bool Frozen);
+
 public sealed class ProfileService(IDbContextFactory<AppDbContext> factory, CurrentAccountService account)
 {
+    public async Task<ProfileHeader?> GetHeaderAsync()
+    {
+        var id = await account.RequireUserIdAsync();
+        await using var db = await factory.CreateDbContextAsync();
+        return await db.Profiles.Where(p => p.Id == id)
+            .Select(p => new ProfileHeader(p.Id, p.DisplayName, p.Avatar != null, p.Experience, p.Vertices, p.SpendingFrozen)).SingleOrDefaultAsync();
+    }
+
     public async Task<byte[]?> GetAvatarAsync(Guid id)
     {
         await using var db = await factory.CreateDbContextAsync();

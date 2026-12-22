@@ -72,7 +72,7 @@
         @if (group.Key != Project.HelpId) { <p class="body-text">@group.First().HelpTopic</p> }
         @foreach (var message in group)
         {
-            <FeedbackEntry Message="message" Changed="Changed" @key="message.Id" />
+            <FeedbackEntry Message="message" Details="Details" Changed="Changed" @key="message.Id" />
         }
     }
 </section>
