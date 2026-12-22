@@ -30,6 +30,10 @@
         <p role="alert">Не удалось загрузить данные.</p>
         <button class="secondary" @onclick="LoadAsync">Повторить</button>
     }
+    else if (section == Economy)
+    {
+        <RewardPanel UserId="selectedUser" />
+    }
     else if (section == Overview && summary is not null)
     {
         <div class="metrics">
@@ -48,6 +52,7 @@
                 <article @key="u.Id">
                     <h2><a href="/profiles/@u.Id">@u.Name</a></h2>
                     <span>@@@u.Login @(u.Admin ? "· Администратор" : "")</span>
+                    <button class="secondary" @onclick="() => ShowBalance(u.Id)">Баланс и операции</button>
                     <AdminControls Id="u.Id" Account="u" Changed="LoadAsync" />
                 </article>
             }
@@ -100,7 +105,14 @@
 @code {
     private const string Overview = "Обзор", Users = "Пользователи", Projects = "Проекты",
         Comments = "Комментарии", History = "Журнал действий";
-    private readonly string[] sections = [Overview, Users, Projects, Comments, History];
+    private const string Economy = "Экономика";
+    private Guid? selectedUser;
+    private Task ShowBalance(Guid id)
+    {
+        selectedUser = id;
+        return OpenAsync(Economy);
+    }
+    private readonly string[] sections = [Overview, Users, Projects, Comments, History, Economy];
     private string section = Overview, search = "", filter = "";
     private int pageIndex, count;
     private bool busy, failed;
@@ -113,6 +125,7 @@
 
     private Task OpenAsync(string tab)
     {
+        if (tab != Economy) selectedUser = null;
         section = tab;
         pageIndex = 0;
         return LoadAsync();
@@ -138,6 +151,7 @@
         {
             switch (section)
             {
+                case Economy: await Service.RequireAdminAsync(); break;
                 case Overview: summary = await Service.SummaryAsync(); break;
                 case Users: users = await Service.AccountsAsync(filter, pageIndex); count = users.Count; break;
                 case History: history = await Service.HistoryAsync(pageIndex); count = history.Count; break;

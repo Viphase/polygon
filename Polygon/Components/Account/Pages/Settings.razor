@@ -1,4 +1,4 @@
-﻿
+
 @page "/account/settings"
 
 @using System.ComponentModel.DataAnnotations
@@ -29,7 +29,11 @@
 }
 else
 {
-    <ProfileShell Title="Настройки" Compact>
+    <ProfileShell Title="Настройки">
+        @if (header is not null)
+        {
+            <AvatarEditor Profile="header" @rendermode="InteractiveServer" />
+        }
         <div class="settings-main">
 
             @if (Saved == "avatar")
@@ -51,8 +55,6 @@ else
 
             <!-- Настройки профиля -->
             <section class="settings-panel">
-
-                <AvatarEditor Id="user.Id" HasAvatar="hasAvatar" @rendermode="InteractiveServer" />
 
                 <EditForm Model="ProfileForm"
                           FormName="profile-settings"
@@ -197,8 +199,8 @@ else
     private ApplicationUser? user;
 
     private string login = "";
-    private string displayName = "";
-    private bool hasPassword, hasAvatar;
+    private ProfileHeader? header;
+    private bool hasPassword;
 
     private string? profileError;
     private string? passwordError;
@@ -224,19 +226,17 @@ else
         await using var db =
             await DbFactory.CreateDbContextAsync();
 
-        var profile = await db.Profiles
+        header = await db.Profiles
             .AsNoTracking()
             .Where(p => p.Id == user.Id)
-            .Select(p => new { p.DisplayName, HasAvatar = p.Avatar != null })
+            .Select(p => new ProfileHeader(p.Id, p.DisplayName, p.Avatar != null, p.Experience, p.Vertices, p.SpendingFrozen))
             .FirstOrDefaultAsync();
 
-        hasAvatar = profile?.HasAvatar == true;
-        displayName = profile?.DisplayName ?? login;
 
         // Сохраняем ввод при ошибке в форме имени.
         if (!editingName)
         {
-            ProfileForm.DisplayName = displayName;
+            ProfileForm.DisplayName = header?.Name ?? login;
         }
     }
 

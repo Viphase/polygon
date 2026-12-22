@@ -1,0 +1,83 @@
+<span class="ranked" style="--diameter:@(Size)px" title="@rank.Name · Уровень @rank.Level">
+    <img src="@(Preview ?? $"/profiles/{Id}/avatar")" alt="" loading="lazy" />
+    <svg viewBox="0 0 120 120" aria-hidden="true">
+        <defs>
+            <linearGradient id="@gradient" x2=".7" y2="1">
+                <stop stop-color="@highlight" /><stop offset="1" stop-color="@color" />
+            </linearGradient>
+        </defs>
+        @if (tier == 0)
+        {
+            <circle cx="60" cy="60" r="43" stroke="@color" stroke-width="4" fill="none" />
+            <circle cx="60" cy="17" r="4" fill="@color" stroke="#807297" />
+        }
+        else
+        {
+            <circle cx="60" cy="60" r="41" stroke="@color" stroke-width="3" fill="none" />
+            @for (int i = 0; i < 6; i++)
+            {
+                <g transform="rotate(@(60*i) 60 60)">
+                    <path d="M60 8L105 34L96 40L60 18Z" fill="@(i%2==0 ? color : shade)" stroke="@edge" stroke-width="1" />
+                    <path d="M60 8L84 22L60 18Z" fill="@(i%2==0 ? highlight : color)" />
+                    @if (tier >= 2)
+                    {
+                        <path d="M60 6L107 33" stroke="@edge" fill="none" stroke-width="1.8" />
+                    }
+                    @if (tier >= 3)
+                    {
+                        <path d="M60 2L65 7L60 12L55 7Z" fill="@color" stroke="#9c80fa" />
+                        <path d="M60 5L62 7L60 9L58 7Z" fill="@ink" />
+                    }
+                    @if (tier >= 4 && i % 3 == 0)
+                    {
+                        <path d="M38 16L47 6L52 10L60 1L68 10L73 6L82 16L60 11Z" fill="@shade" stroke="@edge" />
+                        <path d="M48 16L60 2L72 16L60 11Z" fill="@color" />
+                        <path d="M60 5L63 8L60 11L57 8Z" fill="white" />
+                        @if (tier == 5)
+                        {
+                            <path d="M16 30L5 37L9 49L1 60L9 71L5 83L16 90L13 60Z" fill="@shade" stroke="@edge" />
+                            <path d="M13 40L4 60L13 80Z" fill="@color" />
+                            <path d="M9 56L13 60L9 64L5 60Z" fill="white" />
+                        }
+                    }
+                    @if (rank.Level % 2 == 1)
+                    {
+                        <path d="M67 11L86 22" stroke="@ink" stroke-width="2.5" />
+                    }
+                </g>
+            }
+        }
+        @if (Badge)
+        {
+            <g transform="@(Size < 65 ? "translate(-23 -23) scale(1.25)" : null)">
+                <path d="@Badges[tier]" fill="@color" stroke="@edge" stroke-width="2" />
+                <text x="93" y="99" text-anchor="middle" font-size="20" font-weight="800" fill="@ink">@rank.Level</text>
+            </g>
+        }
+    </svg>
+</span>
+
+@code {
+    [Parameter, EditorRequired] public Guid Id { get; set; }
+    [Parameter] public string? Preview { get; set; }
+    [Parameter] public long Experience { get; set; }
+    [Parameter] public int Size { get; set; } = 44;
+    [Parameter] public bool Badge { get; set; } = true;
+    private readonly string gradient = $"amethyst-{Guid.NewGuid():N}";
+    private string shade => $"url(#{gradient})";
+    private static readonly string[] Colors = ["#bbb8c6","#cabaff","#a082ff","#7346ed","#4c209f","#201635"];
+    private static readonly string[] Badges = [
+        "M76 92a17 17 0 1 0 34 0a17 17 0 1 0 -34 0",
+        "M93 71L114 92L93 113L72 92Z",
+        "M93 72L110 82V102L93 112L76 102V82Z",
+        "M85 74H101L111 84V100L101 110H85L75 100V84Z",
+        "M93 70L110 84V102L93 111L76 102V84Z",
+        "M72 76L83 81L93 69L103 81L114 76L110 102L93 113L76 102Z"];
+    private Rank rank;
+    private int tier => rank.Tier;
+    private string color => Colors[tier];
+    private string edge => tier < 3 ? "#76669a" : "#aa94ed";
+    private string highlight => tier < 3 ? "#fff" : "#b79bff";
+    private string ink => tier < 3 ? "#241c36" : "#fff";
+    protected override void OnParametersSet() => rank = Rank.From(Experience);
+}

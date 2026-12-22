@@ -1,4 +1,4 @@
-﻿
+
 using System.ComponentModel.DataAnnotations;
 
 namespace Polygon.Data;
@@ -18,6 +18,10 @@ public enum ProjectStage
 // 1. Публичный профиль пользователя.
 public class Profile
 {
+    public long Experience { get; set; }
+    public long Vertices { get; set; }
+    public bool SpendingFrozen { get; set; }
+    public DateTime RegisteredAt { get; set; } = DateTime.UtcNow;
     public Guid Id { get; set; } = Guid.NewGuid();
 
     [Required, MaxLength(100)]
@@ -135,6 +139,7 @@ public class ProjectTask
 
     public DateTime DueAt { get; set; }
 
+    public Guid? SubmittedById { get; set; }
     public DateTime? SubmittedAt { get; set; }
     public DateTime? CompletedAt { get; set; }
 }
@@ -306,6 +311,7 @@ public class ProjectInterest
 {
     public Guid ProjectId { get; set; }
     public Guid ProfileId { get; set; }
+    public DateTime? SupportedAt { get; set; }
     public bool Supported { get; set; }
     public bool Following { get; set; }
 }

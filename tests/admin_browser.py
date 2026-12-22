@@ -48,6 +48,10 @@ def check_browser():
         run(*app, "--grant-admin", "schooladmin", cwd=root / "Polygon")
         login(admin, "schooladmin")
         login(student, "studenttest")
+        if "--rewards" in sys.argv:
+            check_rewards(student, admin)
+            browser.close()
+            return
         if "--tasks" in sys.argv:
             check_tasks(student, admin)
             browser.close()
@@ -232,6 +236,67 @@ def check_browser():
         print("PASS edit, hide, restore, cover, gallery and merged audit")
 
 
+def check_rewards(student, admin):
+    check_tasks(student, admin)
+    guest = student.context.browser.new_page(ignore_https_errors=True)
+    route = "/projects?q=Sample&stage=Idea"
+    guest.goto(url + route)
+    guest.locator(".work a.support").first.click()
+    guest.fill("#login-username", "studenttest")
+    guest.fill("#login-password", password)
+    guest.click("button[type=submit]")
+    guest.wait_for_url(url + route, timeout=7000)
+    expect(guest.locator(".work .support").first).to_have_attribute("aria-pressed", "false")
+    guest.close()
+    for base in ("/projects", "/following", "/mine"):
+        student.goto(base + "?q=Sample&stage=Idea")
+        expect(student.locator("input[type=search]")).to_have_value("Sample")
+    print("PASS account return URL and gallery filters")
+    admin.goto("/admin")
+    admin.wait_for_timeout(800)
+    def click(name):
+        admin.get_by_role("button", name=name, exact=True).first.click()
+    click("Экономика")
+    admin.locator("article").filter(has_text="Публикация проекта").get_by_role("button", name="Начислить").first.click()
+    admin.get_by_label("Основание", exact=True).fill("Проверка тестового проекта")
+    click("Подтвердить")
+    expect(admin.get_by_text("На проверке · 2", exact=True)).to_be_visible()
+    click("Операции")
+    admin.locator("button.person").first.click()
+    admin.get_by_label("Изменение XP").fill("120")
+    admin.get_by_label("Изменение V").fill("370")
+    click("Корректировать")
+    admin.get_by_label("Основание", exact=True).fill("Проверка прогресса")
+    click("Подтвердить")
+    expect(admin.locator("fieldset h2").first).to_contain_text("220 XP")
+    student.goto("/account/settings")
+    path = student.locator(".identity").get_attribute("href")
+    admin.goto(path)
+    expect(admin.locator("main header")).to_contain_text("Vector")
+    expect(admin.get_by_role("progressbar", name="Прогресс уровня")).to_have_count(0)
+    expect(admin.locator("main header img[alt='Вертексы']")).to_have_count(0)
+    for width, mode in [(390, "dark"), (1280, "light")]:
+        student.set_viewport_size({"width": width, "height": 850})
+        student.evaluate("(theme) => localStorage.setItem('polygon-theme', theme)", mode)
+        for route in [path, "/account/settings", "/projects", "/mine", "/following"]:
+            student.goto(route)
+            student.wait_for_timeout(400)
+            assert student.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            if route in [path, "/account/settings"]:
+                expect(student.get_by_role("progressbar", name="Прогресс уровня")).to_have_attribute("aria-valuenow", "60")
+                expect(student.get_by_text("120 / 200 XP", exact=True)).to_be_visible()
+            if route == "/account/settings":
+                panel = student.locator(".avatar-editor")
+                expect(panel.get_by_role("progressbar", name="Прогресс уровня")).to_be_visible()
+                expect(student.locator("aside [role=progressbar]")).to_have_count(0)
+                assert panel.locator(".ranked").bounding_box()["width"] >= 90
+                if output := os.getenv("POLYGON_REWARD_SCREENSHOTS"):
+                    panel.screenshot(path=Path(output) / f"panel-{mode}.png")
+            if route == path and (output := os.getenv("POLYGON_REWARD_SCREENSHOTS")):
+                student.locator("main header").first.screenshot(path=Path(output) / f"rank-{mode}.png")
+    print("PASS admin approval, adjustment, private balance, progress, profiles and galleries")
+
+
 def check_profiles(admin, student):
     def visit(page, path):
         page.goto(path)
@@ -253,7 +318,7 @@ def check_profiles(admin, student):
     upload.set_input_files(root / "Polygon/Data/Demo/robot.jpg")
     press(admin, "Сохранить фото")
     admin.wait_for_url("**/account/settings?saved=avatar")
-    avatar = admin.locator(".avatar-editor img").get_attribute("src")
+    avatar = admin.locator(".avatar-editor .ranked img").get_attribute("src")
     assert admin.request.get(avatar).headers["content-type"] == "image/jpeg"
     visit(student, avatar.removesuffix("/avatar"))
     assert student.locator(".avatar img").get_attribute("src") == avatar
@@ -333,7 +398,10 @@ def check_tasks(page, outsider):
         fields.locator("input[maxlength='200']").fill(name)
         fields.locator("input[type=date]").fill(datetime.now(timezone(timedelta(hours=3))).date().isoformat())
         fields.locator("select").nth(1).select_option("High")
-        fields.locator("select").last.select_option(index=1)
+        assignee = fields.locator("select").last
+        expect(assignee.locator("option")).to_have_count(2)
+        assignee.select_option(index=1)
+        expect(assignee).not_to_have_value("")
 
     sql("main", f"""insert into project_members(project_id, profile_id, team_role, joined_at)
         select '{project}', id, 'Member', now() from profiles where display_name like '%studenttest'""")
@@ -378,6 +446,10 @@ def check_tasks(page, outsider):
     expect(outsider.locator("#comments article")).to_have_count(0)
     page.reload()
     page.wait_for_timeout(600)
+    if "--rewards" in sys.argv:
+        page.locator("#help article summary").click()
+        page.get_by_role("button", name="Полезный отзыв").click()
+        expect(page.locator("#help article")).to_contain_text("✓ Полезный отзыв")
     page.get_by_role("button", name="Закрыть набор").click()
     expect(page.locator("#help h3")).to_contain_text("Набор закрыт")
     page.click(".publish summary")
@@ -392,6 +464,8 @@ def check_tasks(page, outsider):
     profile.get_by_role("link", name="Мои задачи", exact=True).click()
     page.wait_for_url("**/my-tasks")
     expect(profile.locator("a.active")).to_have_text("Задачи")
+    assert sql("main", "select count(*) from tasks t join profiles p on t.assignee_id=p.id "
+               "where p.display_name like '%studenttest'") == b"2"
     expect(page.locator(".task-card")).to_have_count(2)
     guest = page.context.browser.new_page(ignore_https_errors=True)
     guest.goto(url + "/my-tasks")
@@ -461,6 +535,11 @@ with tempfile.TemporaryDirectory(prefix="polygon-admin-") as temp:
             run(pg / "createdb.exe", "polygon_" + db + "_dev")
             assert sql(db, "select inet_server_addr(),inet_server_port(),current_database()") == (
                 "127.0.0.1|55873|polygon_" + db + "_dev").encode()
+        if "--reward-services" in sys.argv:
+            result = run("dotnet", "run", "--file", "tests/RewardChecks.cs", cwd=root)
+            assert b"PASS migration" in result and b"PASS support" in result
+            print("PASS reward services, permissions, support, ledger, quotas and concurrency")
+            raise SystemExit(0)
         for context, previous in (("AppDbContext", "ProjectGallery"), ("AuthDbContext", "InitialAuth")):
             migration = ["dotnet", "ef", "database", "update", "--no-build", "--project", "Polygon", "--context", context]
             run(*migration, previous, cwd=root)
@@ -505,7 +584,7 @@ with tempfile.TemporaryDirectory(prefix="polygon-admin-") as temp:
                     time.sleep(.25)
             try:
                 check_browser()
-                if "--tasks" in sys.argv:
+                if "--tasks" in sys.argv or "--rewards" in sys.argv:
                     raise SystemExit(0)
                 result = run("dotnet", "run", "--file", "tests/AdminChecks.cs", cwd=root)
                 assert b"PASS service permissions" in result

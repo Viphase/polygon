@@ -1,0 +1,176 @@
+#:project ../Polygon/Polygon.csproj
+#:property PublishAot=false
+using System.ComponentModel.DataAnnotations;
+using System.Security.Claims;
+using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Polygon.Data;
+using Polygon.Data.Auth;
+using Polygon.Services;
+using Polygon.Services.Projects;
+
+static void Check(bool ok, string label)
+{
+    if (!ok) throw new Exception(label);
+}
+
+static async Task Denied(Func<Task> operation)
+{
+    try { await operation(); }
+    catch (UnauthorizedAccessException) { return; }
+    catch (ValidationException) { return; }
+    throw new Exception("Expected rejection");
+}
+
+Check(Rank.From(220) == new Rank(2,1,"Vector",120,200) && Rank.From(220).Percent == 60, "progress");
+Check(Rank.From(9999).Level == 9 && Rank.From(12000).Percent == 100, "Apex");
+Check(string.IsNullOrEmpty(Environment.GetEnvironmentVariable("NEON_DATABASE_URL")) &&
+    !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("PGPASSWORD")), "Isolation required");
+static string Target(string name)
+{
+    var target = new Npgsql.NpgsqlConnectionStringBuilder(Environment.GetEnvironmentVariable("ConnectionStrings__Polygon" + name));
+    Check(target.Host == "127.0.0.1" && target.Port == 55873 && target.Username == "polygon_test" &&
+        target.Database == $"polygon_{name.ToLowerInvariant()}_dev" && target.Count == 4, "Unexpected database");
+    return target.ConnectionString;
+}
+var main = Target("Main");
+var auth = Target("Auth");
+var services = new ServiceCollection();
+services.AddLogging();
+services.AddAuthentication().AddIdentityCookies();
+services.AddDbContext<AuthDbContext>(o => o.UseNpgsql(auth).UseSnakeCaseNamingConvention());
+services.AddDbContextFactory<AppDbContext>(o => o.UseNpgsql(main).UseSnakeCaseNamingConvention());
+services.AddIdentityCore<ApplicationUser>().AddRoles<IdentityRole<Guid>>().AddEntityFrameworkStores<AuthDbContext>().AddSignInManager();
+var state = new Session();
+services.AddSingleton<AuthenticationStateProvider>(state);
+services.AddScoped<CurrentAccountService>();
+services.AddScoped<AdminService>();
+services.AddScoped<RewardService>();
+services.AddSingleton<SupportRewards>();
+services.AddScoped<ProjectService>();
+services.AddScoped<ProjectCreationService>();
+await using var provider = services.BuildServiceProvider();
+await using var scope = provider.CreateAsyncScope();
+var sp = scope.ServiceProvider;
+var db = sp.GetRequiredService<AppDbContext>();
+var identity = sp.GetRequiredService<AuthDbContext>();
+Check(!(await db.Database.GetAppliedMigrationsAsync()).Any() &&
+    !(await identity.Database.GetAppliedMigrationsAsync()).Any(), "Use fresh temporary databases");
+await db.Database.MigrateAsync("20261222211604_ProjectCollaboration");
+var previousOwner = Guid.NewGuid();
+var previousProject = Guid.NewGuid();
+var previousReply = Guid.NewGuid();
+await db.Database.ExecuteSqlInterpolatedAsync($"""
+    INSERT INTO profiles(id,display_name,avatar) VALUES({previousOwner},'Existing',decode('ffd8ffd9','hex'));
+    INSERT INTO projects(id,owner_id,title,description,stage,created_at,updated_at,is_hidden,help_id,trailer_url)
+        VALUES({previousProject},{previousOwner},'Earlier','Test','Idea',now(),now(),true,{previousProject},'https://example.org/movie');
+    INSERT INTO project_interests(project_id,profile_id,supported,following)
+        VALUES({previousProject},{previousOwner},true,true);
+    INSERT INTO feedback(id,project_id,author_id,body,created_at,is_hidden,help_id,help_topic)
+        VALUES({previousReply},{previousProject},{previousOwner},'Answer',now(),true,{previousProject},'Topic');
+    INSERT INTO project_updates(id,project_id,author_id,body,created_at,stage,feedback_id,headline)
+        VALUES(gen_random_uuid(),{previousProject},{previousOwner},'Post',now(),'Idea',{previousReply},'Title');
+    """);
+await db.Database.MigrateAsync();
+Check(await db.Profiles.AnyAsync(p => p.Id == previousOwner && p.Experience == 0 && p.Vertices == 0 &&
+    p.Avatar != null && p.Avatar.Length == 4), "profile migration");
+Check(await db.Projects.AnyAsync(p => p.Id == previousProject && p.OwnerId == previousOwner && p.IsHidden &&
+    p.HelpId == previousProject && p.TrailerUrl == "https://example.org/movie"), "project migration");
+Check(await db.Interests.AnyAsync(i => i.ProjectId == previousProject && i.Supported && i.SupportedAt != null &&
+    i.Following && i.ProfileId == previousOwner), "interest migration");
+Check(await db.Feedbacks.AnyAsync(f => f.Id == previousReply && f.IsHidden && f.HelpTopic == "Topic") &&
+    await db.Updates.AnyAsync(u => u.FeedbackId == previousReply && u.Headline == "Title"), "blog migration");
+await identity.Database.MigrateAsync();
+await AuthRoleSeeder.SeedAsync(provider);
+var manager = sp.GetRequiredService<UserManager<ApplicationUser>>();
+var sign = sp.GetRequiredService<SignInManager<ApplicationUser>>();
+async Task<ApplicationUser> Create(string name)
+{
+    var u = new ApplicationUser { UserName = name, EmailConfirmed = true };
+    Check((await manager.CreateAsync(u)).Succeeded, "create");
+    db.Profiles.Add(new Profile { Id = u.Id, DisplayName = name });
+    await db.SaveChangesAsync();
+    return u;
+}
+var admin = await Create("admin");
+var owner = await Create("owner");
+var helper = await Create("helper");
+var member = await Create("member");
+Check((await manager.AddToRoleAsync(admin, "Administrator")).Succeeded, "role");
+var rewards = sp.GetRequiredService<RewardService>();
+var projects = sp.GetRequiredService<ProjectService>();
+state.User = await sign.CreateUserPrincipalAsync(owner);
+var result = await sp.GetRequiredService<ProjectCreationService>().CreateAsync(new() {
+    Title = "Проверка проекта", Description = "Проверяем систему наград на тестовом проекте с командой из двух человек" });
+Check(result.Succeeded, "project");
+var id = result.ProjectId!.Value;
+db.ProjectMembers.Add(new ProjectMember { ProjectId = id, ProfileId = member.Id, TeamRole = "Member" });
+await db.SaveChangesAsync();
+await projects.PublishAsync(id, "Первая версия", ProjectStage.Completed, null, Guid.NewGuid());
+await projects.PublishAsync(id, "Продолжаем", ProjectStage.InProgress, null, Guid.NewGuid());
+await projects.PublishAsync(id, "Вторая версия", ProjectStage.Completed, null, Guid.NewGuid());
+var completion = await db.RewardClaims.AsNoTracking().SingleAsync(c => c.Kind == RewardKind.Completion);
+await Denied(() => rewards.ReviewAsync(completion.Id,true,"Проверено"));
+await Denied(() => rewards.ReportAsync(null,0,0,null,null,null,null));
+await projects.AddTaskAsync(id, new() { Title = "Дизайн", AssigneeId = member.Id, Deadline = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1)) });
+var task = await db.Tasks.AsNoTracking().SingleAsync();
+state.User = await sign.CreateUserPrincipalAsync(member);
+await projects.SetTaskStageAsync(id,task.Id,WorkStage.Submitted);
+await projects.SetTaskStageAsync(id,task.Id,WorkStage.Completed);
+Check(!await db.RewardEntries.AnyAsync(),"self confirmation");
+await projects.SetTaskStageAsync(id,task.Id,WorkStage.InProgress);
+await projects.SetTaskStageAsync(id,task.Id,WorkStage.Submitted);
+state.User = await sign.CreateUserPrincipalAsync(helper);
+var comment = Guid.NewGuid();
+await projects.CommentAsync(id,"Нашёл ошибку",comment);
+await Denied(() => rewards.MarkAsync(comment,RewardKind.Bug));
+await projects.SetInterestAsync(id,true);
+await projects.SetInterestAsync(id,following:true);
+Check(await db.Interests.AnyAsync(i => i.SupportedAt != null && i.Following && i.Supported),"interest");
+state.User = await sign.CreateUserPrincipalAsync(owner);
+await projects.SetTaskStageAsync(id,task.Id,WorkStage.Completed);
+await Task.WhenAll(rewards.MarkAsync(comment,RewardKind.Bug),rewards.MarkAsync(comment,RewardKind.Feedback));
+Check(await db.RewardEntries.CountAsync(e => e.ProfileId == helper.Id) == 1,"duplicate feedback");
+Check((await projects.GetProjectAsync(id))!.Comments.Single().Mark != null,"mark");
+Check((await projects.GetPublicProfileAsync(helper.Id))!.Vertices == null, "privacy");
+state.User = await sign.CreateUserPrincipalAsync(admin);
+await rewards.ReviewAsync(completion.Id,true,"Проверено");
+await Denied(() => rewards.ReviewAsync(completion.Id,true,"Повтор"));
+Check(await db.RewardEntries.CountAsync(e => e.ClaimId == completion.Id && e.Experience == 200 && e.Vertices == 100) == 2,"team");
+foreach (var claim in await db.RewardClaims.Where(c => c.Status == RewardStatus.Pending).ToListAsync())
+    await rewards.ReviewAsync(claim.Id,true,"Принято");
+Check(await db.RewardEntries.CountAsync(e => e.Kind == RewardKind.Update) == 1, "update limit");
+await Denied(() => rewards.AdjustAsync(admin.Id,Guid.NewGuid(),0,10,"Самому"));
+await Denied(() => rewards.AdjustAsync(owner.Id,Guid.NewGuid(),0,-999,"Долг"));
+var op = Guid.NewGuid();
+await Task.WhenAll(Enumerable.Range(0,3).Select(_ => rewards.AdjustAsync(owner.Id,op,100,50,"Поправка")));
+await rewards.AdjustAsync(owner.Id,Guid.NewGuid(),0,0,"Отмена",RewardKind.Reversal,op);
+await Denied(() => rewards.AdjustAsync(owner.Id,Guid.NewGuid(),0,0,"Повтор",RewardKind.Reversal,op));
+await rewards.AdjustAsync(owner.Id,Guid.NewGuid(),0,0,"Проверка",RewardKind.Freeze);
+var report = await rewards.ReportAsync(owner.Id,RewardStatus.Granted,0,null,null,null,null);
+Check(report.Balance is { Experience:320, Vertices:155, Frozen:true }, "balance");
+Check(await db.RewardEntries.Where(e => e.ProfileId == member.Id).SumAsync(e => e.Experience) == 230,"member");
+var worker = sp.GetRequiredService<SupportRewards>();
+for (int i = 0; i < 5; i++)
+{
+    var supporter = await Create("support" + i);
+    db.Interests.Add(new ProjectInterest { ProjectId = id, ProfileId = supporter.Id, Supported = true,
+        SupportedAt = DateTime.UtcNow.AddDays(-2) });
+}
+await db.SaveChangesAsync();
+await worker.ProcessAsync(default);
+Check(!await db.RewardClaims.AnyAsync(c => c.Kind == RewardKind.Support5), "young account");
+await db.Profiles.ExecuteUpdateAsync(s => s.SetProperty(p => p.RegisteredAt, DateTime.UtcNow.AddDays(-5)));
+await worker.ProcessAsync(default);
+await worker.ProcessAsync(default);
+Check(await db.RewardEntries.Where(e => e.Kind == RewardKind.Support5).SumAsync(e => e.Vertices) == 10, "support limit");
+Check(await db.RewardEntries.CountAsync(e => e.Kind == RewardKind.Support5) == 2, "support recipients");
+Console.WriteLine("PASS support aging, distribution and idempotence");
+Console.WriteLine("PASS migration, ranks, privacy, authorization, concurrency, limits, task, project, ledger");
+sealed class Session : AuthenticationStateProvider
+{
+    public ClaimsPrincipal User { get; set; } = new();
+    public override Task<AuthenticationState> GetAuthenticationStateAsync() => Task.FromResult(new AuthenticationState(User));
+}
