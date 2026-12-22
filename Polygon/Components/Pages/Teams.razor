@@ -6,7 +6,6 @@
 <ProfileShell Title="Команды">
     <section class="creator">
         <h2>Новая команда</h2>
-        <p>Соберите участников, чтобы вместе создавать проекты и публиковать новости.</p>
         <form @onsubmit="CreateAsync" @onsubmit:preventDefault>
             <input aria-label="Название команды" placeholder="Название команды" required minlength="2" maxlength="60"
                    @bind="name" @bind:event="oninput" />

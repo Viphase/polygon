@@ -5,5 +5,5 @@ img { width:104px; height:104px; border-radius:50%; object-fit:cover; }
 label { position:relative; overflow:hidden; cursor:pointer; }
 label:focus-within { outline:3px solid var(--accent); outline-offset:3px; }
 label ::deep input { position:absolute; inset:0; opacity:0; margin:0; cursor:pointer; height:100%; }
-button,label { border-radius:30px; font-size:14px; font-weight:700; min-height:44px; }
+button,label { border-radius:var(--control-radius); font-size:14px; font-weight:700; min-height:44px; }
 @media(max-width:500px) { .avatar-editor { justify-content:center; text-align:center; } .controls { justify-content:center; } }

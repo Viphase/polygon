@@ -1,12 +1,11 @@
 @inject ProjectService ProjectsService
 @inject NavigationManager Navigation
 @inject ILogger<ProjectGallery> Logger
-@inject CurrentAccountService Account
 
 <PageTitle>@Title — Polygon</PageTitle>
 <section class="gallery">
     <div class="gallery-tools">
-        @if (!Mine || guest) { <h1 class="visually-hidden">@Title</h1> }
+        <h1 class="visually-hidden">@Title</h1>
         <form class="search" @onsubmit="Apply" @onsubmit:preventDefault>
             <button type="submit" class="icon-btn" aria-label="Искать">
                 <svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>
@@ -150,12 +149,20 @@
         failed = false;
         try
         {
-            var needsLogin = (Following || Mine) && await Account.GetUserIdAsync() is null;
-            if (request != current) return;
-            guest = needsLogin;
-            if (guest) return;
             var result = await ProjectsService.GetProjectsAsync(Search, stages.ToArray(), help, Following, Mine, limit + 1);
-            if (request == current) items = result;
+            if (request == current)
+            {
+                guest = false;
+                items = result;
+            }
+        }
+        catch (UnauthorizedAccessException)
+        {
+            if (request == current)
+            {
+                guest = true;
+                items = [];
+            }
         }
         catch (Exception ex)
         {

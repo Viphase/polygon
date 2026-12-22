@@ -1,5 +1,5 @@
 .settings-main { max-width:680px; }
-.settings-panel { padding:clamp(18px,3vw,32px); margin-bottom:22px; border:1px solid var(--line); border-radius:26px; }
+.settings-panel { padding:clamp(18px,3vw,32px); margin-bottom:22px; border:1px solid var(--line); border-radius:var(--panel-radius); }
 .settings-success { color:var(--accent); margin-bottom:20px; }
-.settings-panel ::deep .settings-button { border-radius:28px; justify-self:start; padding-inline:24px; }
+.settings-panel ::deep .settings-button { border-radius:var(--control-radius); justify-self:start; padding-inline:24px; }
 .settings-panel ::deep input[readonly] { background:var(--subtle); color:var(--secondary); }

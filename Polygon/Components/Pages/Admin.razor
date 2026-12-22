@@ -12,6 +12,7 @@
             <button disabled="@busy" aria-pressed="@(section == tab ? "true" : "false")"
                     @onclick="() => OpenAsync(tab)">@tab</button>
         }
+        <a class="secondary" href="/statistics">Статистика</a>
     </nav>
     @if (section == Users)
     {

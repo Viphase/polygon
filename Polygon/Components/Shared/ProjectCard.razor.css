@@ -1,7 +1,7 @@
 .work {
     background: var(--paper);
     border: 1px solid var(--line);
-    border-radius: 19px;
+    border-radius:var(--panel-radius);
     overflow: hidden;
     min-width: 0;
     transition: border-color .2s;

@@ -10,21 +10,18 @@
 <section class="editor project-editor">
     <a class="back" href="/projects">← Все проекты</a>
     <header class="editor-title">
-        <div>
-            <h1>Новый проект</h1>
-            <p>Расскажите о работе и распределите задачи.</p>
-        </div>
         <svg viewBox="0 0 124 88" aria-hidden="true">
             <path fill="currentColor" opacity=".22" d="M8 55 56 31 111 57 63 82Z"/>
             <path fill="currentColor" opacity=".55" d="M8 43 56 19 111 45 63 70Z"/>
             <path fill="currentColor" d="M8 31 56 7 111 33 63 58Z"/>
             <path stroke="var(--paper)" stroke-width="4" fill="none" d="m43 32 13 7 22-12"/>
         </svg>
+        <h1>Новый проект</h1>
     </header>
     <EditForm Model="input" OnValidSubmit="Create" FormName="create-project">
         <DataAnnotationsValidator />
         <section class="form-panel">
-            <h2><span>01</span>О проекте</h2>
+            <h2>О проекте</h2>
             <label>Название
                 <InputText @bind-Value="input.Title" maxlength="150" placeholder="Как называется проект?" />
             </label>
@@ -37,7 +34,11 @@
             </label>
             <ValidationMessage For="() => input.Description" />
             <label>Обложка <small>JPEG, PNG или WebP до 10 МБ · по желанию</small>
-                <InputFile OnChange="Upload" accept="image/jpeg,image/png,image/webp" disabled="@(uploading || busy)" />
+                <span class="cover-picker secondary">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"/></svg>
+                    @(uploading ? "Обработка…" : preview is null ? "Выбрать обложку" : "Заменить обложку")
+                    <InputFile aria-label="Выбрать обложку" OnChange="Upload" accept="image/jpeg,image/png,image/webp" disabled="@(uploading || busy)" />
+                </span>
             </label>
             @if (preview is not null)
             {
@@ -49,7 +50,7 @@
             </label>
         </section>
         <section class="form-panel">
-            <h2><span>02</span>Команда и этап</h2>
+            <h2>Команда и этап</h2>
             <label>Опубликовать от имени
                 <InputSelect @bind-Value="input.TeamId" @bind-Value:after="ResetAssignments" disabled="@busy">
                     <option value="">Личный проект</option>
@@ -88,7 +89,7 @@
             <ValidationMessage For="() => input.HelpNeeded" />
         </section>
         <section class="form-panel">
-            <h2><span>03</span>Задачи <small>по желанию</small></h2>
+            <h2>Задачи <small>по желанию</small></h2>
             <p>Дедлайн действует до конца выбранного дня по Москве. После создания задачи изменить его нельзя.</p>
             @for (int i = 0; i < input.Tasks.Count; i++)
             {

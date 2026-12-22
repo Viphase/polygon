@@ -74,7 +74,9 @@ public sealed class ProjectService(
         bool mine = false, int limit = 24)
     {
         await using var db = await dbFactory.CreateDbContextAsync();
-        var query = Cards(db, await account.GetUserIdAsync());
+        var viewer = await account.GetUserIdAsync();
+        if ((mine || following) && viewer is null) throw new UnauthorizedAccessException();
+        var query = Cards(db, viewer);
         if (!string.IsNullOrWhiteSpace(searchText))
         {
             string pattern = $"%{searchText.Trim()}%";

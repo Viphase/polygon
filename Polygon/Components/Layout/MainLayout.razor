@@ -24,15 +24,14 @@
             <AuthorizeView>
                 <Authorized>
                     <details class="profile-menu">
-                        <summary aria-label="Мой аккаунт"><img src="/profiles/@(context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value)/avatar" alt="" /></summary>
+                        <summary aria-label="Мой аккаунт"><img src="/profiles/@(context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value)/avatar" width="40" height="40" alt="" /></summary>
                         <div class="flyout">
-                            <a href="/account/settings">Личный кабинет</a>
-                            <a href="/my-tasks">Задачи</a>
+                            <a href="/profiles/@(context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value)">Мой профиль</a>
+                            <a href="/account/settings">Настройки</a>
                             <a href="/account/teams">Команды</a>
                             @if (context.User.IsInRole(Polygon.Data.Auth.AuthRoleSeeder.AdministratorRole))
                             {
                                 <a href="/admin">Панель администратора</a>
-                                <a href="/statistics">Статистика</a>
                             }
                             <form method="post" action="/account/logout">
                                 <AntiforgeryToken />

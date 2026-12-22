@@ -242,8 +242,10 @@ app.MapGet("/profiles/{id:guid}/avatar", async (Guid id, ProfileService profiles
 {
     var image = await profiles.GetAvatarAsync(id);
     http.Response.Headers.XContentTypeOptions = "nosniff";
-    http.Response.Headers.CacheControl = "no-store";
-    return image is null ? Results.Redirect("/images/avatar-orbit.png") : Results.File(image, "image/jpeg");
+    http.Response.Headers.CacheControl = "private, no-cache";
+    if (image is null) return Results.Redirect("/images/avatar-orbit.png");
+    var version = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(image));
+    return Results.File(image, "image/jpeg", entityTag: new Microsoft.Net.Http.Headers.EntityTagHeaderValue($"\"{version}\""));
 });
 
 app.MapGet("/projects/{id:guid}/cover", async (Guid id, IDbContextFactory<AppDbContext> factory, HttpContext http) =>

@@ -19,7 +19,7 @@
 @inject IDbContextFactory<AppDbContext> DbFactory
 @inject NavigationManager Navigation
 
-<PageTitle>Личный кабинет — Polygon</PageTitle>
+<PageTitle>Настройки — Polygon</PageTitle>
 
 @if (user is null)
 {
@@ -29,7 +29,7 @@
 }
 else
 {
-    <ProfileShell Title="Мой профиль">
+    <ProfileShell Title="Настройки" Compact>
         <div class="settings-main">
 
             @if (Saved == "avatar")
@@ -53,11 +53,6 @@ else
             <section class="settings-panel">
 
                 <AvatarEditor Id="user.Id" HasAvatar="hasAvatar" @rendermode="InteractiveServer" />
-
-                <p class="settings-description">
-                    Здесь можно изменить имя,
-                    которое видят другие ученики.
-                </p>
 
                 <EditForm Model="ProfileForm"
                           FormName="profile-settings"
