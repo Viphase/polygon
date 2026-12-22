@@ -11,18 +11,18 @@
         <p role="alert" class="validation-message">Не удалось загрузить задачи.</p>
         <button type="button" class="secondary" @onclick="LoadAsync">Повторить</button>
     }
-    else if (tasks is null)
+    else if (Tasks is null)
     {
         <p role="status">Загружаем задачи…</p>
     }
-    else if (tasks.Count == 0)
+    else if (Tasks.Count == 0)
     {
         <p>Вам пока не назначили задач.</p>
         <a href="/mine">Мои проекты</a>
     }
     else
     {
-        @foreach (var group in tasks.GroupBy(t => t.Item.Stage == WorkStage.Completed))
+        @foreach (var group in Tasks.GroupBy(t => t.Item.Stage == WorkStage.Completed))
         {
             <h2 class="mt-4">@(group.Key ? "Выполнены" : "Активные") · @group.Count()</h2>
             @foreach (var row in group)
@@ -39,15 +39,25 @@
 </ProfileShell>
 
 @code {
-    private List<AssignedTask>? tasks;
+    [PersistentState] public List<AssignedTask>? InitialTasks { get; set; }
+    private List<AssignedTask>? Tasks;
     private bool failed;
 
-    protected override Task OnInitializedAsync() => LoadAsync();
+    protected override Task OnInitializedAsync()
+    {
+        Tasks = InitialTasks;
+        InitialTasks = null;
+        return Tasks is null ? LoadAsync() : Task.CompletedTask;
+    }
 
     private async Task LoadAsync()
     {
         failed = false;
-        try { tasks = await Projects.GetMyTasksAsync(); }
+        try
+        {
+            Tasks = await Projects.GetMyTasksAsync();
+            if (!RendererInfo.IsInteractive && Tasks.Count <= 24) InitialTasks = PrerenderState.IfSmall(Tasks);
+        }
         catch (Exception ex)
         {
             Logger.LogError(ex, "Ошибка загрузки назначенных задач");

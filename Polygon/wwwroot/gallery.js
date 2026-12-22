@@ -103,6 +103,19 @@
     }
     customElements.define("project-tiles", ProjectTiles);
 
+    // A project may finish loading after the router has already looked for the fragment.
+    customElements.define("project-view", class extends HTMLElement {
+        connectedCallback() {
+            const fragment = location.hash.slice(1);
+            if (!fragment) return;
+            requestAnimationFrame(() => requestAnimationFrame(() => {
+                if (!this.isConnected || location.hash.slice(1) !== fragment) return;
+                const target = document.getElementById(fragment);
+                if (target && this.contains(target)) target.scrollIntoView({ block: "start", behavior: "instant" });
+            }));
+        }
+    });
+
     // Native modal focus and Escape, without blocking the Blazor circuit on prompt().
     customElements.define("admin-confirmation", class extends HTMLElement {
         connectedCallback() {

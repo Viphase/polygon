@@ -47,34 +47,45 @@ public sealed record ProjectDetailsDto(
 public sealed class ProjectService(
     IDbContextFactory<AppDbContext> dbFactory, CurrentAccountService account)
 {
-    private static IQueryable<ProjectFeedItem> Cards(AppDbContext db, Guid? viewer, Guid? profileId = null)
+    private static IQueryable<ProjectFeedItem> Cards(AppDbContext db, Guid? viewer, Guid? profileId = null,
+        string? searchText = null, bool includeNews = false, bool full = false)
     {
         var projects = db.Projects.AsNoTracking().Where(p => !p.IsHidden);
         if (profileId is Guid id)
             projects = projects.Where(p => p.OwnerId == id || p.Members.Any(m => m.ProfileId == id));
+
+        if (!string.IsNullOrWhiteSpace(searchText))
+        {
+            string pattern = $"%{searchText.Trim()}%";
+            projects = projects.Where(p => EF.Functions.ILike(p.Title, pattern)
+                || EF.Functions.ILike(p.Description, pattern)
+                || EF.Functions.ILike(p.Owner.DisplayName, pattern)
+                || (p.Team != null && EF.Functions.ILike(p.Team.Name, pattern))
+                || (p.HelpNeeded != null && EF.Functions.ILike(p.HelpNeeded, pattern)));
+        }
 
         return projects
             .Select(p => new ProjectFeedItem
             {
                 Id = p.Id,
                 Title = p.Title,
-                Description = p.Description,
+                Description = full ? p.Description : p.Description.Substring(0, 240),
                 Stage = p.Stage,
                 OwnerId = p.OwnerId,
                 OwnerName = p.Owner.DisplayName,
                 TeamName = p.Team == null ? null : p.Team.Name,
                 HelpNeeded = p.HelpNeeded,
                 HelpId = p.HelpId,
-                HelpUrl = p.HelpUrl,
-                TrailerUrl = p.TrailerUrl,
+                HelpUrl = full ? p.HelpUrl : null,
+                TrailerUrl = full ? p.TrailerUrl : null,
                 TaskCount = p.Tasks.Count(),
                 CompletedTasks = p.Tasks.Count(t => t.CompletedAt != null),
                 CreatedAt = p.CreatedAt,
                 UpdatedAt = p.UpdatedAt,
-                LatestNews = db.Updates.Where(u => u.ProjectId == p.Id)
-                    .OrderByDescending(u => u.CreatedAt).Select(u => u.Headline ?? u.Body).FirstOrDefault(),
+                LatestNews = includeNews ? db.Updates.Where(u => u.ProjectId == p.Id)
+                    .OrderByDescending(u => u.CreatedAt).Select(u => u.Headline ?? u.Body.Substring(0, 240)).FirstOrDefault() : null,
                 HasCover = p.Cover != null,
-                Website = p.Website,
+                Website = full ? p.Website : null,
                 FeedbackCount = db.Feedbacks.Count(f => f.ProjectId == p.Id && !f.IsHidden && f.HelpId == null),
                 SupportCount = db.Interests.Count(i => i.ProjectId == p.Id && i.Supported),
                 Supported = db.Interests.Any(i => i.ProjectId == p.Id && i.ProfileId == viewer && i.Supported),
@@ -90,16 +101,7 @@ public sealed class ProjectService(
         await using var db = await dbFactory.CreateDbContextAsync();
         var viewer = await account.GetUserIdAsync();
         if ((mine || following) && viewer is null) throw new UnauthorizedAccessException();
-        var query = Cards(db, viewer);
-        if (!string.IsNullOrWhiteSpace(searchText))
-        {
-            string pattern = $"%{searchText.Trim()}%";
-            query = query.Where(p => EF.Functions.ILike(p.Title, pattern)
-                || EF.Functions.ILike(p.Description, pattern)
-                || EF.Functions.ILike(p.OwnerName, pattern)
-                || (p.TeamName != null && EF.Functions.ILike(p.TeamName, pattern))
-                || (p.HelpNeeded != null && EF.Functions.ILike(p.HelpNeeded, pattern)));
-        }
+        var query = Cards(db, viewer, searchText: searchText, includeNews: following);
         if (stages.Length > 0) query = query.Where(p => stages.Contains(p.Stage));
         if (onlyWithHelp) query = query.Where(p => p.HelpId != null);
         if (following) query = query.Where(p => p.Following);
@@ -130,7 +132,7 @@ public sealed class ProjectService(
     {
         await using var db = await dbFactory.CreateDbContextAsync();
         var viewer = await account.GetUserIdAsync();
-        var card = await Cards(db, viewer).SingleOrDefaultAsync(p => p.Id == id);
+        var card = await Cards(db, viewer, full: true).SingleOrDefaultAsync(p => p.Id == id);
         if (card is null) return null;
 
         var members = await db.ProjectMembers.Where(m => m.ProjectId == id)

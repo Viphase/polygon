@@ -26,7 +26,7 @@
         var messages = details.Comments.Concat(details.Responses);
         bool showHelp = p.CanEdit || p.HelpId != null || details.Responses.Count > 0;
         bool showBlog = p.CanEdit || details.Updates.Count > 0;
-        <div class="detail-grid" @key="p.Id">
+        <project-view class="detail-grid" @key="p.Id">
             <section class="overview">
                 <div class="stage">@ProjectStageText.Get(p.Stage) · @(p.TeamName is null ? "" : $"Команда «{p.TeamName}» · ")<a href="/profiles/@p.OwnerId">@p.OwnerName</a></div>
                 <h1>@p.Title</h1>
@@ -38,9 +38,9 @@
                     <img class="hero-cover" src="/projects/@Id/cover" alt="" />
                 }
                 <p class="body-text">@p.Description</p>
-                @if (p.TrailerUrl is string video && DirectVideo(video))
+                @if (playing && p.TrailerUrl is string video && DirectVideo(video))
                 {
-                    <video controls playsinline preload="none" src="@video" aria-label="Трейлер проекта"></video>
+                    <video controls playsinline autoplay src="@video" aria-label="Трейлер проекта"></video>
                 }
                 <div class="resources">
                     @if (p.Website != null)
@@ -49,7 +49,14 @@
                     }
                     @if (p.TrailerUrl != null)
                     {
-                        <a href="@p.TrailerUrl" target="_blank" rel="noopener noreferrer">Трейлер ↗</a>
+                        @if (!playing && DirectVideo(p.TrailerUrl))
+                        {
+                            <button class="watch" @onclick="() => playing = true">Смотреть трейлер</button>
+                        }
+                        else
+                        {
+                            <a href="@p.TrailerUrl" target="_blank" rel="noopener noreferrer">Трейлер ↗</a>
+                        }
                     }
                     @if (p.CanEdit)
                     {
@@ -236,16 +243,17 @@
                     </section>
                 }
             </div>
-        </div>
+        </project-view>
     }
 </div>
 
 @code {
     [Parameter] public Guid Id { get; set; }
+    [PersistentState] public ProjectDetailsDto? InitialProject { get; set; }
     private ProjectDetailsDto? details;
     private string? error, headline, link, trailer, trailerError, commentError, publishError;
     private Guid? feedbackId;
-    private bool editingTrailer;
+    private bool editingTrailer, playing;
     private bool signedIn => details?.SignedIn == true;
     private string news = "", comment = "";
     private ProjectStage stage;
@@ -258,6 +266,13 @@
     protected override async Task OnParametersSetAsync()
     {
         if (details?.Project.Id == Id) return;
+        if (InitialProject?.Project.Id == Id)
+        {
+            details = InitialProject;
+            InitialProject = null;
+            stage = details.Project.Stage;
+            return;
+        }
         loading = true;
         details = null;
         draft = new();
@@ -268,7 +283,7 @@
         updateId = Guid.NewGuid();
         headline = link = trailerError = null;
         feedbackId = null;
-        editingTrailer = false;
+        editingTrailer = playing = false;
         var current = Id;
         await RefreshAsync();
         if (Id == current) loading = false;
@@ -303,7 +318,7 @@
     private Task SaveTrailer() => Run(async () =>
     {
         await Projects.SaveTrailerAsync(Id, trailer);
-        editingTrailer = false;
+        editingTrailer = playing = false;
     }, message => trailerError = message);
 
     private bool? following;
@@ -346,6 +361,9 @@
             if (projectId != Id) return;
             following = null;
             details = result;
+            if (!RendererInfo.IsInteractive && result != null &&
+                result.Tasks.Count + result.Responses.Count + result.Comments.Count + result.Updates.Count <= 24)
+                InitialProject = PrerenderState.IfSmall(result);
             if (details is not null && (loading || news.Length == 0))
             {
                 stage = details.Project.Stage;

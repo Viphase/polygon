@@ -54,12 +54,15 @@
 
 @code {
     [Parameter] public Guid Id { get; set; }
+    [PersistentState] public PublicProfileDto? InitialProfile { get; set; }
     private PublicProfileDto? profile;
     private bool loading, failed;
 
     protected override Task OnParametersSetAsync()
     {
-        profile = null;
+        profile = InitialProfile;
+        InitialProfile = null;
+        if (profile != null) return Task.CompletedTask;
         return LoadAsync();
     }
 
@@ -72,6 +75,7 @@
         {
             var result = await Projects.GetPublicProfileAsync(id, (profile?.Projects.Count ?? 0) + 24);
             if (Id == id) profile = result;
+            if (!RendererInfo.IsInteractive) InitialProfile = PrerenderState.IfSmall(result);
         }
         catch (Exception ex)
         {

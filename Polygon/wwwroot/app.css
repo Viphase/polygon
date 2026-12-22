@@ -185,7 +185,7 @@ progress { display: block; width: 100%; margin-bottom: 6px; }
     .table { font-size: 12px; overflow-wrap: anywhere; table-layout: fixed; }
 }
 
-html { scrollbar-gutter:stable; scroll-padding-block: 96px 76px; }
+html { scroll-behavior:auto; scrollbar-gutter:stable; scroll-padding-block: 96px 76px; }
 .site-header { position: sticky; z-index: 20; top: 0; }
 html[data-nav-hidden] .site-header { top: -90px; }
 @media (max-width: 730px) {
