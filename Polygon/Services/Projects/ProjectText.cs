@@ -32,7 +32,7 @@ public static partial class ProjectText
     [GeneratedRegex(@"(.)\1+")]
     private static partial Regex Repeats();
 
-    [GeneratedRegex(@"(?<![\p{L}\p{N}])(?:motherfuck|fuck|shit|bullshit|bitch|asshole|dickhead|cunt|pizd|blya|blja|suka\b|khuy|huy\b|hui\b)")]
+    [GeneratedRegex(@"(?<![\p{L}\p{N}])(?:motherfuck|fuck|shit|bullshit|bitch|asshole|dickhead|cunt|pizd|blya|blja|suka\b|(?:kh|h|x)u[yij]|pid[oae]?r|yeb[au]|sh[i1]t|f[u*]ck)")]
     private static partial Regex Latin();
 
     // Учитываем границы слов и приставки, чтобы пропускать «подстрахуй», «учёба» и «употреблять».
@@ -40,7 +40,7 @@ public static partial class ProjectText
         @"п[ие*]зд|\bх[*]+й|\bбл[*]+[дт]|\bманд[аоуые]\b|залуп[ауыое]|" +
         @"\b(?:[вс][ъь]|вы|до|за|из|на|над|не|о|об|от|по|под|пере|при|про|раз|у|долбо|мозго|зло|много|одно|нев|наи)?[ъь]?" +
         @"(?:ху[йеяию]|хул[ие]\b|еб(?:[ауеиыо]|л|н|с|т|\b)|епт|бля(?:д|т|ц|\b))|" +
-        @"\b(?:сук[аеиоуы]\b|суч[ьаи]|сучон|сучк|пид[аео]?р|педик\b|г[ао]вн|дерьм|жоп[аыеуой]|муда[кч]|мудил|гандон|гондон|шлюх|шалав|дроч|херня|нахер\b|сволоч|ублюд|мразь|чм[оы]\b)",
+        @"\b(?:сук[аеиоуы]\b|суч[ьаи]|сучон|сучк|пид[аео]?р|педик\b|г[ао]вн|дерьм|жоп[аыеуой]|муда[кч]|мудил|гандон|гондон|шлюх|шалав|дроч|задрот|уеб|ебан|хер(?:н|а|ов|\b)|нахер\b|дебил|долба[её]б|педорас|пидрил|пид[ао]г|гнида\b|шлюш|бляд|сволоч|ублюд|мразь|чм[оы]\b)",
         RegexOptions.NonBacktracking);
 
     [GeneratedRegex(@"[^\p{L}\p{N}\s]+")]
@@ -49,11 +49,19 @@ public static partial class ProjectText
     [GeneratedRegex(@"\b\p{L}(?:\s+\p{L}){2,}\b")]
     private static partial Regex SpelledOut();
 
+    // Разрешаем разрывы внутри корня, но не склеиваем произвольные соседние слова.
+    private static readonly Regex SplitWord = new(
+        @"\b(?:х\s*у\s*[йеияю]|б\s*л\s*я\s*[тд]|с\s*у\s*к\s*а\b|е\s*б\s*[аиу]|п\s*и\s*д\s*[оае]\s*р|f\s*u\s*c\s*k|s\s*h\s*i\s*t)|п\s*и\s*з\s*д",
+        RegexOptions.NonBacktracking);
+
     public static bool IsAllowed(string? text)
     {
         if (string.IsNullOrWhiteSpace(text)) return true;
         var normalized = Invisible().Replace(text.Normalize(NormalizationForm.FormKC).ToLowerInvariant(), "");
-        if (Latin().IsMatch(normalized)) return false;
+        normalized = normalized.Replace('_', ' ').Replace('\u0456', 'и');
+        if (Latin().IsMatch(Repeats().Replace(normalized, "$1")) ||
+            Latin().IsMatch(Repeats().Replace(Punctuation().Replace(normalized, ""), "$1")) ||
+            SplitWord.IsMatch(normalized)) return false;
 
         var letters = new StringBuilder(normalized.Length);
         foreach (var c in normalized)
@@ -67,7 +75,8 @@ public static partial class ProjectText
 
         var words = Repeats().Replace(letters.ToString(), "$1");
         if (Obscene.IsMatch(words)) return false;
-        var joined = Punctuation().Replace(words, "");
+        var joined = Repeats().Replace(Punctuation().Replace(words, ""), "$1");
+        if (SplitWord.IsMatch(joined)) return false;
         joined = SpelledOut().Replace(joined, m => string.Concat(m.Value.Where(char.IsLetter)));
         return !Obscene.IsMatch(joined);
     }

@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Polygon.Data;
 using Polygon.Data.Auth;
+using Polygon.Services.Projects;
 
 namespace Polygon.Services;
 
@@ -38,6 +39,9 @@ public sealed class AccountRegistrationService(
         if (!Regex.IsMatch(login, LoginPattern))
             return new(false, LoginHint);
 
+        if (!ProjectText.IsAllowed(displayName) || !ProjectText.IsAllowed(login))
+            return new(false, ProjectText.LanguageError);
+
         var user = new ApplicationUser { UserName = login };
         return await CreateAsync(user, displayName, password, null);
     }
@@ -50,7 +54,7 @@ public sealed class AccountRegistrationService(
             Email = info.Principal.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value
         };
         var name = info.Principal.Identity?.Name?.Trim();
-        if (name is null || name.Length is < 2 or > 100) name = "Участник Polygon";
+        if (name is null || name.Length is < 2 or > 100 || !ProjectText.IsAllowed(name)) name = "Участник Polygon";
         return CreateAsync(user, name, null, info);
     }
 

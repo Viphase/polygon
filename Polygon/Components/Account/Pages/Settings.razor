@@ -9,6 +9,7 @@
 @using Microsoft.EntityFrameworkCore
 @using Polygon.Data
 @using Polygon.Data.Auth
+@using Polygon.Services.Projects
 
 @attribute [Authorize]
 @attribute [ExcludeFromInteractiveRouting]
@@ -253,6 +254,12 @@ else
         }
 
         string newName = ProfileForm!.DisplayName.Trim();
+
+        if (!ProjectText.IsAllowed(newName))
+        {
+            profileError = ProjectText.LanguageError;
+            return;
+        }
 
         if (newName.Length is < 2 or > 100)
         {
