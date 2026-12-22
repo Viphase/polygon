@@ -1,0 +1,36 @@
+.project-editor { max-width: 800px; }
+.editor-title, .draft-title, .form-panel h2 { display:flex; align-items:center; gap:12px; }
+.editor-title, .draft-title { justify-content:space-between; }
+.editor-title svg { width:clamp(68px,14vw,128px); flex:none; color:var(--accent); }
+.editor-title h1 { margin:0 0 6px; font-size:clamp(28px,5vw,42px); }
+.project-editor p { color:var(--muted); margin:0; }
+.form-panel {
+    display:grid;
+    grid-template-columns:minmax(0,1fr);
+    gap:18px;
+    padding:clamp(16px,4vw,32px);
+    background:var(--paper);
+    border:1px solid var(--line);
+    border-radius:22px;
+    box-shadow:0 6px 24px #28175708;
+}
+.form-panel h2 { margin:0; font-size:21px; flex-wrap:wrap; }
+.form-panel h2 span {
+    color:var(--accent);
+    background:color-mix(in srgb,var(--accent) 11%,var(--paper));
+    padding:8px;
+    font-size:14px;
+    border-radius:10px;
+}
+.form-panel p { font-size:14px; }
+.form-panel summary { color:var(--accent); font-weight:600; }
+.form-panel details[open] summary { margin-bottom:12px; }
+.form-panel ::deep input[type=file] { border-style:dashed; background:var(--subtle); }
+.form-panel ::deep input::file-selector-button {
+    background:var(--paper); color:var(--accent); border:1px solid var(--line);
+    border-radius:8px; padding:6px 10px; cursor:pointer;
+}
+.draft-title { margin-bottom:14px; }
+.draft-title button { background:none; border:none; color:var(--danger); font-size:14px; padding:8px 0; }
+.project-editor ::deep form { grid-template-columns:minmax(0,1fr); }
+.project-editor ::deep button[type=submit] { min-height:52px; }

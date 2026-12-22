@@ -1,0 +1,58 @@
+@using Polygon.Services.Projects
+@using System.Globalization
+
+@{
+    var now = DateTime.UtcNow;
+    var status = TaskRules.GetDeadlineStatus(Item, now);
+    var due = Item.DueAt.AddHours(3);
+    var days = (due.Date - now.AddHours(3).Date).Days;
+    var label = status == DeadlineStatus.Overdue ? "Просрочено" :
+        Item.Stage == WorkStage.Completed ? "Срок" :
+        days switch { 0 => "Сегодня", 1 => "Завтра", 2 => "Послезавтра", _ => "Срок" };
+}
+<div class="task-meta">
+    <div class="due @status">
+        <span class="calendar" aria-hidden="true">
+            <span>@due.ToString("MMM", Russian).TrimEnd('.')</span>
+            <b>@due.Day</b>
+        </span>
+        <div>
+            <strong>@label</strong>
+            <time datetime="@Item.DueAt.ToString("O")">@due.ToString("dd.MM.yyyy · HH:mm") МСК</time>
+        </div>
+    </div>
+    <div class="badges-row">
+        <span class="stage-badge @Item.Stage">
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+                <circle cx="10" cy="10" r="8"/>
+                @if (Item.Stage == WorkStage.Completed)
+                {
+                    <path d="m6 10 3 3 5-6"/>
+                }
+                else if (Item.Stage == WorkStage.Submitted)
+                {
+                    <path d="M10 5v5l3 2"/>
+                }
+                else
+                {
+                    <path fill="currentColor" stroke="none" d="M10 4a6 6 0 0 1 0 12Z"/>
+                }
+            </svg>
+            @TaskRules.StageText(Item.Stage)
+        </span>
+        <span class="priority-badge @Item.Priority">
+            <span class="bars" aria-hidden="true">
+                @for (int i = 0; i < 4; i++)
+                {
+                    <i class="@(i <= (int)Item.Priority ? "filled" : "")"></i>
+                }
+            </span>
+            <span class="visually-hidden">Приоритет</span>@TaskRules.PriorityText(Item.Priority)
+        </span>
+    </div>
+</div>
+
+@code {
+    private static readonly CultureInfo Russian = CultureInfo.GetCultureInfo("ru-RU");
+    [Parameter, EditorRequired] public TaskInfo Item { get; set; } = default!;
+}

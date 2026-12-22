@@ -93,8 +93,12 @@ public class ProjectMember
 }
 
 // 4. Задача проекта.
+public enum TaskPriority { Low = 0, Normal = 1, High = 2, Critical = 3 }
+
 public class ProjectTask
 {
+    public TaskPriority Priority { get; set; } = TaskPriority.Normal;
+
     public Guid Id { get; set; } = Guid.NewGuid();
 
     public Guid ProjectId { get; set; }

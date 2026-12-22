@@ -1,0 +1,66 @@
+@using Polygon.Services.Projects
+
+<div class="task-fields">
+    @if (Draft is not null)
+    {
+        <label class="task-name">Название задачи
+            <input placeholder="Например, собрать прототип" required maxlength="200" @bind="Draft.Title" />
+        </label>
+        <label>Дедлайн (МСК)
+            <input type="date" required min="@DateTime.UtcNow.AddHours(3).ToString("yyyy-MM-dd")" @bind="Draft.Deadline" />
+        </label>
+    }
+    <label>Стадия
+        <select class="@(Draft?.Stage ?? Item!.Stage)" @bind:get="@(Draft?.Stage ?? Item!.Stage)" @bind:set="SetStage">
+            @foreach (var stage in Enum.GetValues<WorkStage>())
+            {
+                <option value="@stage">@TaskRules.StageText(stage)</option>
+            }
+        </select>
+    </label>
+    <label>Приоритет
+        <select class="@(Draft?.Priority ?? Item!.Priority)" @bind:get="@(Draft?.Priority ?? Item!.Priority)" @bind:set="SetPriority">
+            @foreach (var priority in Enum.GetValues<TaskPriority>())
+            {
+                <option value="@priority">@TaskRules.PriorityText(priority)</option>
+            }
+        </select>
+    </label>
+    <label>Исполнитель
+        <select @bind:get="@(Draft is null ? Item!.AssigneeId : Draft.AssigneeId)" @bind:set="Assign">
+            <option value="">Не назначен</option>
+            @foreach (var person in People.Where(p => p.Accepted))
+            {
+                <option value="@person.Id">@person.Name</option>
+            }
+        </select>
+    </label>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IEnumerable<TeamPerson> People { get; set; } = [];
+    [Parameter] public NewTaskInput? Draft { get; set; }
+    [Parameter] public TaskInfo? Item { get; set; }
+    [Parameter] public EventCallback<WorkStage> StageChanged { get; set; }
+    [Parameter] public EventCallback<Guid?> Assigned { get; set; }
+
+    [Parameter] public EventCallback<TaskPriority> PriorityChanged { get; set; }
+
+    private async Task SetPriority(TaskPriority priority)
+    {
+        if (Draft is null) await PriorityChanged.InvokeAsync(priority);
+        else Draft.Priority = priority;
+    }
+
+    private async Task SetStage(WorkStage stage)
+    {
+        if (Draft is null) await StageChanged.InvokeAsync(stage);
+        else Draft.Stage = stage;
+    }
+
+    private async Task Assign(Guid? id)
+    {
+        if (Draft is null) await Assigned.InvokeAsync(id);
+        else Draft.AssigneeId = id;
+    }
+}
