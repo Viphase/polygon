@@ -110,6 +110,14 @@ namespace Polygon.Data.Migrations.Main
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<Guid?>("HelpId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("help_id");
+
+                    b.Property<string>("HelpTopic")
+                        .HasColumnType("text")
+                        .HasColumnName("help_topic");
+
                     b.Property<bool>("IsHidden")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
@@ -269,9 +277,18 @@ namespace Polygon.Data.Migrations.Main
                         .HasColumnType("text")
                         .HasColumnName("description");
 
+                    b.Property<Guid?>("HelpId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("help_id");
+
                     b.Property<string>("HelpNeeded")
                         .HasColumnType("text")
                         .HasColumnName("help_needed");
+
+                    b.Property<string>("HelpUrl")
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)")
+                        .HasColumnName("help_url");
 
                     b.Property<bool>("IsHidden")
                         .HasColumnType("boolean")
@@ -296,6 +313,11 @@ namespace Polygon.Data.Migrations.Main
                         .HasMaxLength(150)
                         .HasColumnType("character varying(150)")
                         .HasColumnName("title");
+
+                    b.Property<string>("TrailerUrl")
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)")
+                        .HasColumnName("trailer_url");
 
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -482,6 +504,20 @@ namespace Polygon.Data.Migrations.Main
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<Guid?>("FeedbackId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("feedback_id");
+
+                    b.Property<string>("Headline")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("headline");
+
+                    b.Property<string>("Link")
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)")
+                        .HasColumnName("link");
+
                     b.Property<Guid>("ProjectId")
                         .HasColumnType("uuid")
                         .HasColumnName("project_id");
@@ -497,6 +533,9 @@ namespace Polygon.Data.Migrations.Main
 
                     b.HasIndex("AuthorId")
                         .HasDatabaseName("ix_project_updates_author_id");
+
+                    b.HasIndex("FeedbackId")
+                        .HasDatabaseName("ix_project_updates_feedback_id");
 
                     b.HasIndex("ProjectId", "CreatedAt")
                         .HasDatabaseName("ix_project_updates_project_id_created_at");
@@ -869,6 +908,12 @@ namespace Polygon.Data.Migrations.Main
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_project_updates_profiles_author_id");
+
+                    b.HasOne("Polygon.Data.Feedback", null)
+                        .WithMany()
+                        .HasForeignKey("FeedbackId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_project_updates_feedbacks_feedback_id");
 
                     b.HasOne("Polygon.Data.Project", null)
                         .WithMany()

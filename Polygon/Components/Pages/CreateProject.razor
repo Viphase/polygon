@@ -23,7 +23,7 @@
         <section class="form-panel">
             <h2>О проекте</h2>
             <label>Название
-                <InputText @bind-Value="input.Title" maxlength="150" placeholder="Как называется проект?" />
+                <InputText @bind-Value="input.Title" maxlength="150" />
             </label>
             <ValidationMessage For="() => input.Title" />
             <label>Описание
@@ -33,7 +33,7 @@
                                placeholder="Что вы делаете, для кого и что уже можно попробовать?" />
             </label>
             <ValidationMessage For="() => input.Description" />
-            <label>Обложка <small>JPEG, PNG или WebP до 10 МБ · по желанию</small>
+            <label>Обложка <small>JPEG, PNG или WebP до 10 МБ</small>
                 <span class="cover-picker secondary">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"/></svg>
                     @(uploading ? "Обработка…" : preview is null ? "Выбрать обложку" : "Заменить обложку")
@@ -48,6 +48,11 @@
             <label>Ссылка на работу <small>по желанию</small>
                 <InputText @bind-Value="input.Website" type="url" maxlength="2048" placeholder="https://" />
             </label>
+            <ValidationMessage For="() => input.Website" />
+            <label>Трейлер <small>ссылка на видео или файл MP4 / WebM</small>
+                <InputText @bind-Value="input.TrailerUrl" type="url" maxlength="2048" placeholder="https://" />
+            </label>
+            <ValidationMessage For="() => input.TrailerUrl" />
         </section>
         <section class="form-panel">
             <h2>Команда и этап</h2>
@@ -83,10 +88,14 @@
                     }
                 </InputSelect>
             </label>
-            <label>Кого ищете <small>по желанию</small>
-                <InputTextArea @bind-Value="input.HelpNeeded" maxlength="500" placeholder="Например, нужны тестеры на Android" />
+            <label>Какая помощь нужна <small>по желанию</small>
+                <InputTextArea @bind-Value="input.HelpNeeded" maxlength="500" placeholder="Например, проверьте поиск на Android. Это займёт 5 минут." />
             </label>
             <ValidationMessage For="() => input.HelpNeeded" />
+            <label>Ссылка на опрос <small>по желанию</small>
+                <InputText @bind-Value="input.HelpUrl" type="url" maxlength="2048" placeholder="https://" />
+            </label>
+            <ValidationMessage For="() => input.HelpUrl" />
         </section>
         <section class="form-panel">
             <h2>Задачи <small>по желанию</small></h2>

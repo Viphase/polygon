@@ -1,0 +1,13 @@
+.help-panel {
+    border:1px solid color-mix(in srgb,var(--accent) 23%,var(--line));
+    background:color-mix(in srgb,var(--accent) 4%,var(--paper));
+    border-radius:var(--panel-radius);
+    padding:clamp(16px,2.2vw,24px);
+}
+h2 { font-size:21px; margin-bottom:12px; }
+h3 { font-size:17px; margin:24px 0 8px; }
+.action, .secondary, .close-request { width:100%; }
+.close-request { min-height:40px; margin-top:6px; color:var(--secondary); font-size:14px; font-weight:700; }
+.survey { display:block; font-size:15px; font-weight:700; margin-bottom:16px; }
+form { grid-template-columns:minmax(0,1fr); }
+[role] { margin:12px 0 0; font-size:14px; }

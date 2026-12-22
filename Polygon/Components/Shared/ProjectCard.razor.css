@@ -20,14 +20,27 @@
 .work:nth-child(4n) .cover { aspect-ratio: 1.92; }
 .copy { padding: 18px 19px 0; overflow-wrap: anywhere; }
 h2 { margin: 6px 0 8px; font-size: clamp(19px, 1.5vw, 25px); letter-spacing: -.03em; }
-p, h2, .request {
+p, h2, .request span {
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
     overflow: hidden;
 }
 p { color: var(--secondary); font-size: 14px; line-height: 1.55; -webkit-line-clamp: 3; margin: 0; }
-.request { font-size: 13px; font-weight: 700; color: var(--accent); margin-top: 12px; }
+.request {
+    display:block;
+    font-size:13px;
+    margin:14px 18px 0;
+    padding-left:10px;
+    border-left:2px solid var(--accent);
+    overflow-wrap:anywhere;
+}
+.request span { color:var(--secondary); margin-top:3px; }
+.request:hover strong { text-decoration:underline; }
+.completion { display:flex; gap:12px; align-items:center; margin-top:12px; }
+.completion span { font-size:12px; white-space:nowrap; font-weight:700; color:var(--muted); }
+.completion progress { min-width:0; height:6px; margin:0; border-radius:4px; overflow:hidden; }
+
 .byline {
     display: flex;
     align-items: center;
@@ -46,7 +59,8 @@ p { color: var(--secondary); font-size: 14px; line-height: 1.55; -webkit-line-cl
     .copy { padding: 12px 11px 0; }
     h2 { font-size: 17px; margin: 5px 0; line-height: 1.25; }
     p { font-size: 12px; line-height: 1.5; }
-    .stage, .request { font-size: 11px; }
+    .stage, .request, .completion span { font-size: 11px; }
+    .request { margin:10px 10px 0; padding-left:7px; }
     .byline { flex-wrap: wrap; padding: 10px 10px 2px; gap: 0; font-size: 11px; }
     .author { flex-basis: 100%; }
     .comments { margin-right: auto; }

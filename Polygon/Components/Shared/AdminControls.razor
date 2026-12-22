@@ -50,6 +50,8 @@
                 </InputSelect>
             </label>
             <label>Нужная помощь<InputTextArea @bind-Value="model.HelpNeeded" maxlength="500" /></label>
+            <label>Ссылка на опрос<InputText @bind-Value="model.HelpUrl" maxlength="2048" /></label>
+            <label>Трейлер<InputText @bind-Value="model.TrailerUrl" maxlength="2048" /></label>
             <label>Ссылка HTTPS<InputText @bind-Value="model.Website" maxlength="2048" /></label>
             <ValidationSummary />
             <button type="submit" disabled="@busy">Сохранить изменения</button>

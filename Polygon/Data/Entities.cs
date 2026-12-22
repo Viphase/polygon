@@ -58,7 +58,23 @@ public class Project
     [MaxLength(2048)]
     public string? Website { get; set; }
 
+    [MaxLength(2048)]
+    public string? TrailerUrl { get; set; }
+
     public string? HelpNeeded { get; set; }
+    public Guid? HelpId { get; set; }
+    [MaxLength(2048)]
+    public string? HelpUrl { get; set; }
+
+    public void SetHelp(string? topic, string? url)
+    {
+        topic = string.IsNullOrWhiteSpace(topic) ? null : topic.Trim();
+        url = topic == null || string.IsNullOrWhiteSpace(url) ? null : url.Trim();
+        if (topic != HelpNeeded || url != HelpUrl)
+            HelpId = topic == null ? null : Guid.NewGuid();
+        HelpNeeded = topic;
+        HelpUrl = url;
+    }
 
     public DateTime CreatedAt { get; set; }
         = DateTime.UtcNow;
@@ -145,6 +161,10 @@ public class ProjectRecruitmentTag
 // Комментарии к проектам.
 public class Feedback
 {
+    // Отклик сохраняет текст запроса даже после завершения набора.
+    public Guid? HelpId { get; set; }
+    public string? HelpTopic { get; set; }
+
     public Guid Id { get; set; } = Guid.NewGuid();
 
     public Guid ProjectId { get; set; }
@@ -292,6 +312,12 @@ public class ProjectInterest
 
 public class ProjectUpdate
 {
+    [MaxLength(120)]
+    public string? Headline { get; set; }
+    [MaxLength(2048)]
+    public string? Link { get; set; }
+    public Guid? FeedbackId { get; set; }
+
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid ProjectId { get; set; }
     public Guid AuthorId { get; set; }

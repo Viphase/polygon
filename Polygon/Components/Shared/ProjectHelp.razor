@@ -1,0 +1,146 @@
+@using System.ComponentModel.DataAnnotations
+@inject ProjectService Projects
+@inject NavigationManager Navigation
+@inject ILogger<ProjectHelp> Logger
+
+<section id="help" class="help-panel">
+    @if (Project.HelpId is Guid current)
+    {
+        <h2>Нужна помощь</h2>
+        <p class="body-text">@Project.HelpNeeded</p>
+        @if (Project.HelpUrl is not null)
+        {
+            <a class="survey" href="@Project.HelpUrl" target="_blank" rel="noopener noreferrer">Пройти опрос ↗</a>
+        }
+        @if (!Project.CanEdit && Details.SignedIn)
+        {
+            @if (responding)
+            {
+                <form @onsubmit="() => Respond(current)" @onsubmit:preventDefault>
+                    <label>Публичный отклик
+                        <textarea @bind="response" maxlength="2000" required placeholder="Чем можете помочь?" @ref="field"></textarea>
+                    </label>
+                    <button class="action" disabled="@busy">Отправить отклик</button>
+                    <button type="button" class="secondary" disabled="@busy" @onclick="Cancel">Отмена</button>
+                </form>
+            }
+            else
+            {
+                <button class="action" @onclick="Start">Предложить помощь</button>
+            }
+        }
+        else if (!Details.SignedIn)
+        {
+            <a class="action" href="@AccountLinks.WithReturn("/account/login", $"/projects/{Project.Id}#help")" data-enhance-nav="false">Войти и предложить помощь</a>
+        }
+    }
+    @if (Project.CanEdit)
+    {
+        @if (editing)
+        {
+            <form @onsubmit="() => Save(false)" @onsubmit:preventDefault>
+                <label>Какая помощь нужна
+                    <textarea @bind="topic" required maxlength="500" placeholder="Кого ищете, что нужно сделать и сколько времени это займёт"></textarea>
+                </label>
+                <label>Ссылка на опрос
+                    <input type="url" @bind="url" maxlength="2048" placeholder="https://" />
+                </label>
+                @if (Project.HelpId != null)
+                {
+                    <small>При изменении запроса прежние ответы останутся в истории.</small>
+                }
+                <button class="action" disabled="@busy">Сохранить запрос</button>
+                <button type="button" class="secondary" disabled="@busy" @onclick="Cancel">Отмена</button>
+            </form>
+        }
+        else
+        {
+            <button type="button" class="secondary" disabled="@busy" @onclick="Edit">
+                @(Project.HelpId == null ? "Запросить помощь" : "Изменить запрос")
+            </button>
+            @if (Project.HelpId != null)
+            {
+                <button type="button" class="close-request" disabled="@busy" @onclick="() => Save(true)">Закрыть набор</button>
+            }
+        }
+    }
+    @if (error != null) { <p class="validation-message" role="alert">@error</p> }
+    @if (sent) { <p role="status">Отклик опубликован</p> }
+    @foreach (var group in Details.Responses.GroupBy(m => m.HelpId).OrderByDescending(g => g.Key == Project.HelpId))
+    {
+        <h3>@(group.Key == Project.HelpId ? "Отклики" : "Набор закрыт") · @group.Count()</h3>
+        @if (group.Key != Project.HelpId) { <p class="body-text">@group.First().HelpTopic</p> }
+        @foreach (var message in group)
+        {
+            <FeedbackEntry Message="message" Changed="Changed" @key="message.Id" />
+        }
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public ProjectDetailsDto Details { get; set; } = default!;
+    [Parameter] public EventCallback Changed { get; set; }
+    private ProjectFeedItem Project => Details.Project;
+    private string? topic, url, error;
+    private string response = "";
+    private bool editing, responding, busy, focus, sent;
+    private ElementReference field;
+    private Guid operation = Guid.NewGuid();
+
+    private void Start()
+    {
+        sent = false;
+        responding = focus = true;
+    }
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!focus) return;
+        focus = false;
+        await field.FocusAsync();
+    }
+
+    private void Edit()
+    {
+        topic = Project.HelpNeeded;
+        url = Project.HelpUrl;
+        editing = true;
+    }
+
+    private void Cancel()
+    {
+        responding = editing = false;
+        error = null;
+    }
+
+    private Task Save(bool close) => Run(() =>
+        Projects.SaveHelpAsync(Project.Id, Project.HelpId, close ? null : topic ?? "", close ? null : url));
+
+    private Task Respond(Guid id) => Run(async () =>
+    {
+        await Projects.CommentAsync(Project.Id, response, operation, id);
+        operation = Guid.NewGuid();
+        response = "";
+        sent = true;
+    });
+
+    private async Task Run(Func<Task> action)
+    {
+        if (busy) return;
+        busy = true;
+        sent = false;
+        error = null;
+        try
+        {
+            await action();
+            Cancel();
+            await Changed.InvokeAsync();
+        }
+        catch (ValidationException e) { error = e.Message; }
+        catch (Exception e)
+        {
+            Logger.LogError(e, "Ошибка запроса помощи {Id}", Project.Id);
+            error = "Не удалось сохранить. Обновите страницу и попробуйте снова.";
+        }
+        finally { busy = false; }
+    }
+}

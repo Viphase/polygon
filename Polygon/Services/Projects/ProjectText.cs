@@ -18,6 +18,19 @@ public static partial class ProjectText
     public static int CountWords(string? text) =>
         string.IsNullOrWhiteSpace(text) ? 0 : Word().Count(Link().Replace(text, " "));
 
+    public static string? Optional(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+
+    public static ValidationResult? ValidateLink(string? text, ValidationContext context) =>
+        IsValidLink(text) ? ValidationResult.Success : new ValidationResult(LinkError, [context.MemberName!]);
+
+    public const string LinkError = "Укажите полную ссылку с https:// длиной до 2048 символов.";
+
+    public static bool IsValidLink(string? text) =>
+        Optional(text) is not string link ||
+        (link.Length <= 2048 && Uri.TryCreate(link, UriKind.Absolute, out var url) &&
+         url.Scheme == Uri.UriSchemeHttps && url.Host.Length != 0 && url.UserInfo.Length == 0 &&
+         url.IsWellFormedOriginalString());
+
     public static ValidationResult? ValidateDescription(string? text, ValidationContext context) =>
         CountWords(text) < MinimumWords
             ? new ValidationResult($"В описании должно быть не меньше {MinimumWords} слов.", [context.MemberName!])

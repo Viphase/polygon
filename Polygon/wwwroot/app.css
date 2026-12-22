@@ -128,11 +128,8 @@ label :is(input:not([type=checkbox]), textarea, select), .account-input-wrap { m
 .detail { max-width: 1120px; margin: 36px auto; overflow-wrap: anywhere; }
 .back { display: block; color: var(--muted); font-weight: 650; margin-bottom: 24px; }
 .back:hover { color: var(--accent); }
-.detail-grid { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(280px, 1fr); gap: 36px 6%; }
-.detail-grid aside { grid-column: 2; grid-row: 1 / span 2; }
 .hero-cover { width: 100%; max-height: 500px; object-fit: contain; background: var(--subtle); border-radius: 18px; margin-bottom: 22px; }
 .detail h1 { margin: 10px 0 18px; }
-.detail aside h2:not(:first-child) { margin-top: 30px; }
 .detail .stage { font-size: 15px; }
 .body-text { white-space: pre-wrap; color: var(--secondary); line-height: 1.65; }
 .actions { display: flex; gap: 16px; align-items: center; margin-top: 22px; }
@@ -174,13 +171,15 @@ label :is(input:not([type=checkbox]), textarea, select), .account-input-wrap { m
 .entry { padding: 16px 0; border-top: 1px solid var(--line); margin-top: 16px; }
 .entry small, .entry strong { display: block; margin-bottom: 6px; }
 .entry p { margin: 0; }
+.permalink { color:inherit; }
+.permalink:hover { color:var(--accent); }
+.entry:target { border-color:var(--accent); }
 .publish summary { color: var(--accent); }
 progress { display: block; width: 100%; margin-bottom: 6px; }
 #comments { scroll-margin-top: 22px; }
 #comments button { justify-self: start; }
 @media (max-width: 730px) {
     .frame { width: calc(100% - 28px); }
-    .detail-grid { display: flex; flex-direction: column; gap: 30px; }
     .detail, .editor, .account-form-card { margin-top: 24px; }
     main { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
     .table { font-size: 12px; overflow-wrap: anywhere; table-layout: fixed; }

@@ -37,11 +37,8 @@ public sealed class ProjectCreationService(
             helpNeeded = null;
         }
 
-        string? website = input.Website?.Trim();
-        if (string.IsNullOrEmpty(website)) website = null;
-        if (website is not null && (website.Length > 2048 ||
-            !Uri.TryCreate(website, UriKind.Absolute, out var url) || url.Scheme != Uri.UriSchemeHttps))
-            return new(false, ErrorMessage: "Укажите полную ссылку с https://.");
+        if (helpNeeded is null && !string.IsNullOrWhiteSpace(input.HelpUrl))
+            return new(false, ErrorMessage: "Добавьте вопрос к ссылке на опрос.");
 
         if (!Enum.IsDefined(input.Stage))
             return new(false, ErrorMessage: "Выберите этап проекта.");
@@ -97,7 +94,10 @@ public sealed class ProjectCreationService(
                 Stage = input.Stage,
                 CompletedAt = input.Stage == ProjectStage.Completed ? now : null,
                 Cover = input.Cover,
-                Website = website,
+                Website = ProjectText.Optional(input.Website),
+                TrailerUrl = ProjectText.Optional(input.TrailerUrl),
+                HelpId = helpNeeded is null ? null : Guid.NewGuid(),
+                HelpUrl = ProjectText.Optional(input.HelpUrl),
                 CreatedAt = now,
                 UpdatedAt = now,
                 IsHidden = false

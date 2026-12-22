@@ -59,6 +59,19 @@ Check(Errors(project).Length == 0, "Десять слов");
 project.Title = project.HelpNeeded = blocked[0];
 project.Description += " " + blocked[1];
 Check(Errors(project).SequenceEqual(["Description", "HelpNeeded", "Title"]), "Ошибки полей проекта");
+foreach (var link in new[] { "http://example.org", "javascript:alert(1)", "//example.org", "https://x@y.test/" })
+    Check(!ProjectText.IsValidLink(link), "Недопустимая ссылка");
+Check(ProjectText.IsValidLink("https://example.org/demo.mp4?v=1"), "Материал по HTTPS");
+var request = new Project();
+request.SetHelp("Тестирование", "https://example.org");
+var firstRequest = request.HelpId;
+request.SetHelp(" Тестирование ", "https://example.org");
+Check(firstRequest != null && request.HelpId == firstRequest, "Сохранение исходной просьбы");
+request.SetHelp(null, null);
+Check(request.HelpId == null && request.HelpUrl == null && request.HelpNeeded == null, "Закрытие набора");
+request.SetHelp("Тестирование", "https://example.org");
+Check(request.HelpId != firstRequest, "Новый набор с прежним текстом");
+
 static void Reject(Action action)
 {
     try { action(); }

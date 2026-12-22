@@ -270,7 +270,8 @@ public sealed class AdminService(CurrentAccountService current, IServiceScopeFac
         await using var db = await factory.CreateDbContextAsync();
         return await db.Projects.Where(p => p.Id == id).Select(p => new CreateProjectInput
         {
-            Title = p.Title, Description = p.Description, Stage = p.Stage, HelpNeeded = p.HelpNeeded, Website = p.Website
+            Title = p.Title, Description = p.Description, Stage = p.Stage, HelpNeeded = p.HelpNeeded, Website = p.Website,
+            HelpId = p.HelpId, HelpUrl = p.HelpUrl, TrailerUrl = p.TrailerUrl
         }).SingleAsync();
     }
 
@@ -287,7 +288,10 @@ public sealed class AdminService(CurrentAccountService current, IServiceScopeFac
         var project = await db.Projects.SingleAsync(p => p.Id == id);
         project.Title = input.Title.Trim();
         project.Description = input.Description.Trim();
-        project.HelpNeeded = string.IsNullOrWhiteSpace(input.HelpNeeded) ? null : input.HelpNeeded.Trim();
+        if (project.HelpId != input.HelpId)
+            throw new ValidationException("Запрос изменился. Откройте редактор заново.");
+        project.TrailerUrl = ProjectText.Optional(input.TrailerUrl);
+        project.SetHelp(input.HelpNeeded, input.HelpUrl);
         project.Website = site;
         project.Stage = input.Stage;
         project.UpdatedAt = DateTime.UtcNow;

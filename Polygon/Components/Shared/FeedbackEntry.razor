@@ -1,0 +1,13 @@
+<article class="entry" id="feedback-@Message.Id">
+    <strong><a href="/profiles/@Message.AuthorId">@Message.Author</a></strong>
+    <small><a class="permalink" href="#feedback-@Message.Id">@Message.CreatedAt.AddHours(3).ToString("dd.MM.yyyy · HH:mm")</a></small>
+    <p class="body-text">@Message.Body</p>
+    <AuthorizeView Roles="Administrator">
+        <AdminControls Id="Message.Id" Label="@Message.Author" Comment Changed="Changed" @key="Message.Id" />
+    </AuthorizeView>
+</article>
+
+@code {
+    [Parameter, EditorRequired] public ProjectMessage Message { get; set; } = default!;
+    [Parameter] public EventCallback Changed { get; set; }
+}

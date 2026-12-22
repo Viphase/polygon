@@ -75,6 +75,8 @@ public class AppDbContext(
         modelBuilder.Entity<ProjectUpdate>(entity =>
         {
             entity.ToTable("project_updates");
+            entity.HasOne<Feedback>().WithMany().HasForeignKey(x => x.FeedbackId)
+                .OnDelete(DeleteBehavior.SetNull);
             entity.HasOne<Project>().WithMany().HasForeignKey(x => x.ProjectId);
             entity.HasOne(x => x.Author).WithMany().HasForeignKey(x => x.AuthorId)
                 .OnDelete(DeleteBehavior.Restrict);

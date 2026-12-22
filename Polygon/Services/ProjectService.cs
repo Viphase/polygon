@@ -7,6 +7,11 @@ namespace Polygon.Services;
 
 public sealed record ProjectFeedItem
 {
+    public Guid? HelpId { get; init; }
+    public string? HelpUrl { get; init; }
+    public string? TrailerUrl { get; init; }
+    public int TaskCount { get; init; }
+    public int CompletedTasks { get; init; }
     public required Guid Id { get; init; }
     public required string Title { get; init; }
     public required string Description { get; init; }
@@ -27,13 +32,17 @@ public sealed record ProjectFeedItem
     public required bool CanEdit { get; init; }
 }
 
-public sealed record ProjectMessage(Guid AuthorId, string Author, string Body, DateTime CreatedAt, ProjectStage? Stage = null, Guid Id = default);
+public sealed record ProjectMessage(Guid AuthorId, string Author, string Body, DateTime CreatedAt, Guid Id,
+    Guid? HelpId, string? HelpTopic);
+
+public sealed record BlogPost(Guid Id, Guid AuthorId, string Author, string Body, DateTime CreatedAt,
+    ProjectStage Stage, string? Headline, string? Link, Guid? FeedbackId);
 
 public sealed record PublicProfileDto(string DisplayName, bool HasAvatar, List<ProjectFeedItem> Projects, bool HasMore);
 
 public sealed record ProjectDetailsDto(
-    ProjectFeedItem Project, List<TeamPerson> Members, List<TaskInfo> Tasks, int TaskCount, int CompletedTasks,
-    List<ProjectMessage> Updates, List<ProjectMessage> Comments);
+    ProjectFeedItem Project, List<TeamPerson> Members, List<TaskInfo> Tasks, bool SignedIn,
+    List<BlogPost> Updates, List<ProjectMessage> Comments, List<ProjectMessage> Responses);
 
 public sealed class ProjectService(
     IDbContextFactory<AppDbContext> dbFactory, CurrentAccountService account)
@@ -55,13 +64,18 @@ public sealed class ProjectService(
                 OwnerName = p.Owner.DisplayName,
                 TeamName = p.Team == null ? null : p.Team.Name,
                 HelpNeeded = p.HelpNeeded,
+                HelpId = p.HelpId,
+                HelpUrl = p.HelpUrl,
+                TrailerUrl = p.TrailerUrl,
+                TaskCount = p.Tasks.Count(),
+                CompletedTasks = p.Tasks.Count(t => t.CompletedAt != null),
                 CreatedAt = p.CreatedAt,
                 UpdatedAt = p.UpdatedAt,
                 LatestNews = db.Updates.Where(u => u.ProjectId == p.Id)
-                    .OrderByDescending(u => u.CreatedAt).Select(u => u.Body).FirstOrDefault(),
+                    .OrderByDescending(u => u.CreatedAt).Select(u => u.Headline ?? u.Body).FirstOrDefault(),
                 HasCover = p.Cover != null,
                 Website = p.Website,
-                FeedbackCount = db.Feedbacks.Count(f => f.ProjectId == p.Id && !f.IsHidden),
+                FeedbackCount = db.Feedbacks.Count(f => f.ProjectId == p.Id && !f.IsHidden && f.HelpId == null),
                 SupportCount = db.Interests.Count(i => i.ProjectId == p.Id && i.Supported),
                 Supported = db.Interests.Any(i => i.ProjectId == p.Id && i.ProfileId == viewer && i.Supported),
                 Following = db.Interests.Any(i => i.ProjectId == p.Id && i.ProfileId == viewer && i.Following),
@@ -87,7 +101,7 @@ public sealed class ProjectService(
                 || (p.HelpNeeded != null && EF.Functions.ILike(p.HelpNeeded, pattern)));
         }
         if (stages.Length > 0) query = query.Where(p => stages.Contains(p.Stage));
-        if (onlyWithHelp) query = query.Where(p => p.HelpNeeded != null && p.HelpNeeded != "");
+        if (onlyWithHelp) query = query.Where(p => p.HelpId != null);
         if (following) query = query.Where(p => p.Following);
         if (mine) query = query.Where(p => p.CanEdit);
 
@@ -115,38 +129,30 @@ public sealed class ProjectService(
     public async Task<ProjectDetailsDto?> GetProjectAsync(Guid id)
     {
         await using var db = await dbFactory.CreateDbContextAsync();
-        var card = await Cards(db, await account.GetUserIdAsync()).SingleOrDefaultAsync(p => p.Id == id);
+        var viewer = await account.GetUserIdAsync();
+        var card = await Cards(db, viewer).SingleOrDefaultAsync(p => p.Id == id);
         if (card is null) return null;
 
         var members = await db.ProjectMembers.Where(m => m.ProjectId == id)
             .OrderBy(m => m.JoinedAt).Select(m => new TeamPerson(m.ProfileId, m.Profile.DisplayName, true)).ToListAsync();
         var query = db.Tasks.Where(t => t.ProjectId == id && !t.Project.IsHidden);
         List<TaskInfo> tasks = [];
-        int total, completed;
         if (card.CanEdit)
         {
             tasks = await query.OrderBy(t => t.DueAt).ThenBy(t => t.CreatedAt)
                 .Select(t => new TaskInfo(t.Id, t.Title, t.DueAt, t.AssigneeId,
                     t.CompletedAt != null ? WorkStage.Completed :
                     t.SubmittedAt != null ? WorkStage.Submitted : WorkStage.InProgress, t.Priority)).ToListAsync();
-            total = tasks.Count;
-            completed = tasks.Count(t => t.Stage == WorkStage.Completed);
-        }
-        else
-        {
-            var counts = await query.GroupBy(t => t.ProjectId)
-                .Select(g => new { Total = g.Count(), Done = g.Count(t => t.CompletedAt != null) })
-                .SingleOrDefaultAsync();
-            total = counts?.Total ?? 0;
-            completed = counts?.Done ?? 0;
         }
         var updates = await db.Updates.Where(u => u.ProjectId == id)
             .OrderByDescending(u => u.CreatedAt)
-            .Select(u => new ProjectMessage(u.AuthorId, u.Author.DisplayName, u.Body, u.CreatedAt, u.Stage, u.Id)).ToListAsync();
+            .Select(u => new BlogPost(u.Id, u.AuthorId, u.Author.DisplayName, u.Body, u.CreatedAt,
+                u.Stage, u.Headline, u.Link, u.FeedbackId)).ToListAsync();
         var comments = await db.Feedbacks.Where(f => f.ProjectId == id && !f.IsHidden)
             .OrderByDescending(f => f.CreatedAt)
-            .Select(f => new ProjectMessage(f.AuthorId, f.Author.DisplayName, f.Body, f.CreatedAt, null, f.Id)).ToListAsync();
-        return new(card, members, tasks, total, completed, updates, comments);
+            .Select(f => new ProjectMessage(f.AuthorId, f.Author.DisplayName, f.Body, f.CreatedAt, f.Id, f.HelpId, f.HelpTopic)).ToListAsync();
+        return new(card, members, tasks, viewer != null, updates,
+            comments.Where(f => f.HelpId == null).ToList(), comments.Where(f => f.HelpId != null).ToList());
     }
 
     public async Task<List<AssignedTask>> GetMyTasksAsync()
@@ -210,39 +216,92 @@ public sealed class ProjectService(
         if (rows == 0) throw new InvalidOperationException("Проект недоступен.");
     }
 
-    public async Task CommentAsync(Guid id, string body, Guid operationId)
+    private static IQueryable<Project> Editable(AppDbContext db, Guid id, Guid viewer) =>
+        db.Projects.Where(p => p.Id == id && !p.IsHidden &&
+            (p.OwnerId == viewer || p.Members.Any(m => m.ProfileId == viewer)));
+
+    public async Task SaveHelpAsync(Guid id, Guid? previous, string? topic, string? url)
     {
+        if (topic is not null && (string.IsNullOrWhiteSpace(topic) || topic.Length > 500))
+            throw new ValidationException("Опишите задачу в пределах 500 символов.");
+        if (!ProjectText.IsAllowed(topic)) throw new ValidationException(ProjectText.LanguageError);
+        if (!ProjectText.IsValidLink(url)) throw new ValidationException(ProjectText.LinkError);
         var viewer = await account.RequireUserIdAsync();
         await using var db = await dbFactory.CreateDbContextAsync();
-        if (body.Trim().Length is < 1 or > 2000 ||
-            !await db.Projects.AnyAsync(p => p.Id == id && !p.IsHidden))
-            throw new InvalidOperationException("Проверьте текст отзыва и доступность проекта.");
-        if (!ProjectText.IsAllowed(body)) throw new ValidationException(ProjectText.LanguageError);
-        if (await db.Feedbacks.AnyAsync(f => f.Id == operationId && f.AuthorId == viewer)) return;
-        db.Feedbacks.Add(new Feedback { Id = operationId, ProjectId = id, AuthorId = viewer, Body = body.Trim() });
+        await using var tx = await db.Database.BeginTransactionAsync();
+        await LockProjectAsync(db, id);
+        var project = await Editable(db, id, viewer).SingleOrDefaultAsync() ?? throw new UnauthorizedAccessException();
+        if (project.HelpId != previous)
+            throw new ValidationException("Запрос изменился. Обновите страницу.");
+        project.SetHelp(topic, url);
+        project.UpdatedAt = DateTime.UtcNow;
         await db.SaveChangesAsync();
+        await tx.CommitAsync();
     }
 
-    public async Task PublishAsync(Guid id, string body, ProjectStage stage, string? help, Guid operationId)
+    // Не даём закрыть или заменить запрос между проверкой и записью отклика.
+    private static Task LockProjectAsync(AppDbContext db, Guid id) =>
+        db.Database.ExecuteSqlInterpolatedAsync($"SELECT id FROM projects WHERE id = {id} FOR UPDATE");
+
+    public async Task SaveTrailerAsync(Guid id, string? url)
+    {
+        if (!ProjectText.IsValidLink(url)) throw new ValidationException(ProjectText.LinkError);
+        var viewer = await account.RequireUserIdAsync();
+        await using var db = await dbFactory.CreateDbContextAsync();
+        var link = ProjectText.Optional(url);
+        var changed = await Editable(db, id, viewer).ExecuteUpdateAsync(setters =>
+            setters.SetProperty(p => p.TrailerUrl, link).SetProperty(p => p.UpdatedAt, DateTime.UtcNow));
+        if (changed != 1) throw new UnauthorizedAccessException();
+    }
+
+    public async Task CommentAsync(Guid id, string body, Guid operationId, Guid? helpId = null)
+    {
+        if (body.Trim().Length is < 1 or > 2000)
+            throw new ValidationException("Напишите сообщение в пределах 2000 символов.");
+        if (!ProjectText.IsAllowed(body)) throw new ValidationException(ProjectText.LanguageError);
+        var viewer = await account.RequireUserIdAsync();
+        await using var db = await dbFactory.CreateDbContextAsync();
+        await using var tx = await db.Database.BeginTransactionAsync();
+        if (helpId != null) await LockProjectAsync(db, id);
+        var project = await db.Projects.Where(p => p.Id == id && !p.IsHidden)
+            .Select(p => new { p.HelpId, p.HelpNeeded, IsMember = p.OwnerId == viewer ||
+                p.Members.Any(m => m.ProfileId == viewer) }).SingleOrDefaultAsync()
+            ?? throw new ValidationException("Проект недоступен.");
+        if (helpId != null && (project.HelpId != helpId || project.HelpNeeded == null || project.IsMember))
+            throw new ValidationException("Отклик недоступен. Проверьте, открыт ли ещё этот запрос.");
+        if (await db.Feedbacks.AnyAsync(f => f.Id == operationId && f.AuthorId == viewer)) return;
+        db.Feedbacks.Add(new Feedback
+        {
+            Id = operationId, ProjectId = id, AuthorId = viewer, Body = body.Trim(),
+            HelpId = helpId, HelpTopic = helpId == null ? null : project.HelpNeeded
+        });
+        await db.SaveChangesAsync();
+        await tx.CommitAsync();
+    }
+
+    public async Task PublishAsync(Guid id, string body, ProjectStage stage, string? headline, Guid operationId,
+        string? link = null, Guid? feedbackId = null)
     {
         var viewer = await account.RequireUserIdAsync();
         await using var db = await dbFactory.CreateDbContextAsync();
-        var project = await db.Projects.SingleOrDefaultAsync(p => p.Id == id && !p.IsHidden &&
-            (p.OwnerId == viewer || p.Members.Any(m => m.ProfileId == viewer)));
-        if (project is null) throw new UnauthorizedAccessException();
-        if (body.Trim().Length is < 1 or > 3000 || help?.Length > 500 || !Enum.IsDefined(stage))
-            throw new InvalidOperationException("Проверьте текст новости и этап проекта.");
-        if (!ProjectText.IsAllowed(body) || !ProjectText.IsAllowed(help))
+        var project = await Editable(db, id, viewer).SingleOrDefaultAsync() ?? throw new UnauthorizedAccessException();
+        if (body.Trim().Length is < 1 or > 3000 || headline?.Length > 120 || !Enum.IsDefined(stage))
+            throw new ValidationException("Проверьте текст записи и этап проекта.");
+        if (!ProjectText.IsAllowed(body) || !ProjectText.IsAllowed(headline))
             throw new ValidationException(ProjectText.LanguageError);
+        if (!ProjectText.IsValidLink(link)) throw new ValidationException(ProjectText.LinkError);
+        if (feedbackId.HasValue && !await db.Feedbacks.AnyAsync(f => f.ProjectId == id &&
+                f.Id == feedbackId && !f.IsHidden))
+            throw new ValidationException("Этот ответ больше недоступен.");
         if (await db.Updates.AnyAsync(u => u.Id == operationId && u.AuthorId == viewer)) return;
 
         project.Stage = stage;
-        project.HelpNeeded = string.IsNullOrWhiteSpace(help) ? null : help.Trim();
         project.UpdatedAt = DateTime.UtcNow;
         project.CompletedAt = stage == ProjectStage.Completed ? project.CompletedAt ?? project.UpdatedAt : null;
         db.Updates.Add(new ProjectUpdate
         {
-            Id = operationId, ProjectId = id, AuthorId = viewer, Body = body.Trim(), Stage = stage
+            Id = operationId, ProjectId = id, AuthorId = viewer, Body = body.Trim(), Stage = stage,
+            Headline = ProjectText.Optional(headline), Link = ProjectText.Optional(link), FeedbackId = feedbackId
         });
         await db.SaveChangesAsync();
     }

@@ -1,6 +1,6 @@
 .creator,article,.invite { border-radius:var(--panel-radius); padding:clamp(18px,2.4vw,28px); }
 .creator { background:color-mix(in srgb,var(--accent) 9%,var(--paper)); margin-bottom:30px; }
-.creator h2 { margin:0; }
+.creator h2 { margin:0 0 18px; }
 p:not(.validation-message) { color:var(--secondary); margin:10px 0 20px; font-size:15px; }
 h2 { font-size:22px; margin:30px 0 18px; }
 form,.invite,header,li,li a { display:flex; align-items:center; gap:10px; }

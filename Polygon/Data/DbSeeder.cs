@@ -52,7 +52,7 @@ public static class DbSeeder
             Cover = Cover("planner"),
             Description = "Удобный сервис для домашних заданий и расписания.",
             Stage = ProjectStage.InProgress,
-            HelpNeeded = "Нужна помощь с тестированием интерфейса.",
+            HelpId = Guid.NewGuid(), HelpNeeded = "Нужна помощь с тестированием интерфейса.",
             CreatedAt = now.AddDays(-10),
             UpdatedAt = now.AddDays(-3)
         };
@@ -64,7 +64,7 @@ public static class DbSeeder
             Cover = Cover("botany"),
             Description = "Интерактивная карта экологических объектов школы.",
             Stage = ProjectStage.Idea,
-            HelpNeeded = "Нужны разработчики и исследователи.",
+            HelpId = Guid.NewGuid(), HelpNeeded = "Нужны разработчики и исследователи.",
             CreatedAt = now.AddDays(-5),
             UpdatedAt = now.AddDays(-5)
         };
@@ -129,7 +129,7 @@ public static class DbSeeder
             var project = new Project
             {
                 Title = title, Description = description, Cover = Cover(image),
-                OwnerId = owner.Id, HelpNeeded = help, Stage = stage,
+                OwnerId = owner.Id, HelpId = string.IsNullOrWhiteSpace(help) ? null : Guid.NewGuid(), HelpNeeded = help, Stage = stage,
                 CreatedAt = created, UpdatedAt = created,
                 CompletedAt = stage == ProjectStage.Completed ? created : null
             };

@@ -5,7 +5,7 @@
 }
 .task-name { grid-column:1/-1; }
 .task-fields label, .task-fields input, .task-fields select { min-width:0; max-width:100%; }
-.task-fields select { padding-inline:10px; }
+.task-fields select { padding-left:10px; }
 .task-fields select:is(.InProgress,.Completed,.Submitted,.High,.Critical) {
     border-inline-start:4px solid var(--tone);
 }

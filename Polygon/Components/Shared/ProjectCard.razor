@@ -9,18 +9,28 @@
             <h2>@Project.Title</h2>
             @if (ShowNews && Project.LatestNews is not null)
             {
-                <p><strong>Новость · </strong>@Project.LatestNews</p>
+                <p><strong>Блог · </strong>@Project.LatestNews</p>
             }
             else
             {
                 <p>@Project.Description</p>
             }
-            @if (!string.IsNullOrWhiteSpace(Project.HelpNeeded))
+            @if (Project.TaskCount > 0)
             {
-                <div class="request">@Project.HelpNeeded</div>
+                <div class="completion">
+                    <progress aria-label="Выполнено задач" value="@Project.CompletedTasks" max="@Project.TaskCount"></progress>
+                    <span>@Project.CompletedTasks из @Project.TaskCount</span>
+                </div>
             }
         </div>
     </a>
+    @if (Project.HelpId != null)
+    {
+        <a class="request" href="/projects/@Project.Id#help">
+            <strong>Нужна помощь ↗</strong>
+            <span>@Project.HelpNeeded</span>
+        </a>
+    }
     <div class="byline">
         <span class="author">@(Project.TeamName is null ? Project.OwnerName : $"Команда · {Project.TeamName}")</span>
         <a class="comments" href="/projects/@Project.Id#comments" aria-label="Отзывы: @Project.FeedbackCount">

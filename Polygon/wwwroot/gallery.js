@@ -53,7 +53,7 @@
     let previousGallery = null;
     document.addEventListener("click", event => {
         if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;
-        const card = event.target.closest(".work-link, .comments");
+        const card = event.target.closest(".work-link, .comments, .work .request");
         if (card) previousGallery = { project: card.pathname, gallery: location.href, scroll: scrollY };
         if (event.target.closest("[data-gallery-back]") && previousGallery?.project === location.pathname) {
             event.preventDefault();

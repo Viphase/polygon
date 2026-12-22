@@ -2,7 +2,6 @@
 @using Polygon.Services.Projects
 @using System.ComponentModel.DataAnnotations
 @inject ProjectService Projects
-@inject CurrentAccountService Account
 @inject NavigationManager Navigation
 @inject ILogger<ProjectDetails> Logger
 
@@ -24,150 +23,219 @@
     else
     {
         var p = details.Project;
-        <div class="detail-grid">
-            <section>
-                @if (p.HasCover)
-                {
-                    <img class="hero-cover" src="/projects/@Id/cover" alt="" />
-                }
+        var messages = details.Comments.Concat(details.Responses);
+        bool showHelp = p.CanEdit || p.HelpId != null || details.Responses.Count > 0;
+        bool showBlog = p.CanEdit || details.Updates.Count > 0;
+        <div class="detail-grid" @key="p.Id">
+            <section class="overview">
                 <div class="stage">@ProjectStageText.Get(p.Stage) · @(p.TeamName is null ? "" : $"Команда «{p.TeamName}» · ")<a href="/profiles/@p.OwnerId">@p.OwnerName</a></div>
                 <h1>@p.Title</h1>
                 <AuthorizeView Roles="Administrator">
                     <AdminControls Id="p.Id" Label="@p.Title" Changed="RefreshAsync" @key="p.Id" />
                 </AuthorizeView>
-                <p class="body-text">@p.Description</p>
-                @if (p.Website is not null)
+                @if (p.HasCover)
                 {
-                    <a class="external" href="@p.Website" target="_blank" rel="noopener noreferrer">Открыть работу ↗</a>
+                    <img class="hero-cover" src="/projects/@Id/cover" alt="" />
+                }
+                <p class="body-text">@p.Description</p>
+                @if (p.TrailerUrl is string video && DirectVideo(video))
+                {
+                    <video controls playsinline preload="none" src="@video" aria-label="Трейлер проекта"></video>
+                }
+                <div class="resources">
+                    @if (p.Website != null)
+                    {
+                        <a href="@p.Website" target="_blank" rel="noopener noreferrer">Открыть работу ↗</a>
+                    }
+                    @if (p.TrailerUrl != null)
+                    {
+                        <a href="@p.TrailerUrl" target="_blank" rel="noopener noreferrer">Трейлер ↗</a>
+                    }
+                    @if (p.CanEdit)
+                    {
+                        <button class="edit-link" @onclick="EditTrailer">@(p.TrailerUrl == null ? "Добавить трейлер" : "Изменить трейлер")</button>
+                    }
+                </div>
+                @if (editingTrailer)
+                {
+                    <form @onsubmit="SaveTrailer" @onsubmit:preventDefault>
+                        <label>Ссылка на видео <small>Очистите поле, чтобы убрать трейлер</small>
+                            <input type="url" maxlength="2048" @bind="trailer" placeholder="https://" />
+                        </label>
+                        @if (trailerError != null) { <div role="alert" class="validation-message">@trailerError</div> }
+                        <div class="resources">
+                            <button class="action" disabled="@busy">Сохранить</button>
+                            <button class="secondary" type="button" @onclick="() => editingTrailer = false">Отмена</button>
+                        </div>
+                    </form>
                 }
                 <div class="actions">
                     <SupportButton Project="p" />
                     @if (signedIn)
                     {
-                        <button class="@(p.Following ? "secondary" : "action")" disabled="@busy"
-                                @onclick="Follow">@(p.Following ? "Отписаться" : "Подписаться")</button>
+                        <button class="@((following ?? p.Following) ? "secondary" : "action")" disabled="@busy"
+                                @onclick="Follow">@((following ?? p.Following) ? "Отписаться" : "Подписаться")</button>
                     }
                     else
                     {
                         <a class="action" href="@AccountLinks.Login(Navigation)" data-enhance-nav="false">Подписаться</a>
                     }
                 </div>
-                @if (p.CanEdit)
-                {
-                    <h2 class="mt-4">Задачи <small>@details.TaskCount</small></h2>
-                    <details class="task-create">
-                        <summary class="add-task">Добавить задачу</summary>
-                        <form @onsubmit="AddTask" @onsubmit:preventDefault>
-                            <fieldset class="task-draft" disabled="@busy">
-                                <p>После создания дедлайн изменить нельзя. Срок истекает в конце дня по Москве.</p>
-                                <TaskFields Draft="draft" People="details.Members" @key="draft" />
-                                <button class="action mt-2">Создать задачу</button>
-                            </fieldset>
-                        </form>
-                    </details>
-                    @if (taskError is not null)
-                    {
-                        <p class="validation-message" role="alert">@taskError</p>
-                    }
-                    @foreach (var item in details.Tasks)
-                    {
-                        <fieldset class="task-card" id="task-@item.Id" disabled="@busy" @key="item.Id">
-                            <legend class="task-title">@item.Title</legend>
-                            <TaskDeadline Item="item" />
-                            <details class="task-edit">
-                                <summary>Изменить задачу · @(details.Members.FirstOrDefault(m => m.Id == item.AssigneeId)?.Name ?? "Без исполнителя")</summary>
-                                <TaskFields Item="item" People="details.Members"
-                                    PriorityChanged="value => RunTask(() => Projects.SetTaskPriorityAsync(Id, item.Id, value))"
-                                    StageChanged="value => RunTask(() => Projects.SetTaskStageAsync(Id, item.Id, value))"
-                                    Assigned="value => RunTask(() => Projects.AssignTaskAsync(Id, item.Id, value))" />
-                            </details>
-                        </fieldset>
-                    }
-                }
+                <nav aria-label="Разделы проекта">
+                    @if (showHelp) { <a href="#help">Помощь</a> }
+                    @if (showBlog) { <a href="#blog">Блог · @details.Updates.Count</a> }
+                    <a href="#comments">Отзывы · @details.Comments.Count</a>
+                    @if (p.CanEdit) { <a href="#tasks">Задачи · @p.TaskCount</a> }
+                </nav>
             </section>
             <aside>
-                <h2>Команда</h2>
-                <p>@string.Join(", ", details.Members.Select(m => m.Name).DefaultIfEmpty(p.OwnerName))</p>
-                @if (!string.IsNullOrWhiteSpace(p.HelpNeeded))
+                <section class="people">
+                    <h2>@(p.TeamName ?? (details.Members.Count > 1 ? "Команда" : "Автор"))</h2>
+                    @foreach (var person in details.Members)
+                    {
+                        <a href="/profiles/@person.Id">@person.Name</a>
+                    }
+                    @if (!details.Members.Any(m => m.Id == p.OwnerId))
+                    {
+                        <a href="/profiles/@p.OwnerId">@p.OwnerName</a>
+                    }
+                    <small>Проект создан @Date(p.CreatedAt)</small>
+                    @if (p.TaskCount > 0)
+                    {
+                        <div class="progress-label">Выполнено задач <strong>@p.CompletedTasks из @p.TaskCount</strong></div>
+                        <progress class="task-progress" aria-label="Выполнено задач" value="@p.CompletedTasks" max="@p.TaskCount"></progress>
+                    }
+                </section>
+                @if (showHelp)
                 {
-                    <h2>Нужна помощь</h2>
-                    <p class="body-text">@p.HelpNeeded</p>
-                    <a href="#comments">Предложить помощь ↓</a>
+                    <ProjectHelp Details="details" Changed="RefreshAsync" @key="p.HelpId" />
                 }
-                @if (details.TaskCount > 0)
+            </aside>
+            <div class="discussion">
+                @if (showBlog)
                 {
-                    <h2>Выполнено задач</h2>
-                    <progress class="task-progress" aria-label="Выполнено задач" value="@details.CompletedTasks" max="@details.TaskCount"></progress>
-                    <span>@details.CompletedTasks из @details.TaskCount</span>
+                    <section id="blog">
+                        <h2>Блог проекта</h2>
+                        @if (p.CanEdit)
+                        {
+                            <details class="publish" @key="updateId">
+                                <summary>Добавить запись</summary>
+                                <form @onsubmit="Publish" @onsubmit:preventDefault>
+                                    <label>Заголовок
+                                        <input @bind="headline" maxlength="120" />
+                                    </label>
+                                    <label>Этап
+                                        <select @bind="stage">
+                                            @foreach (var value in Enum.GetValues<ProjectStage>())
+                                            {
+                                                <option value="@value">@ProjectStageText.Get(value)</option>
+                                            }
+                                        </select>
+                                    </label>
+                                    <label>Что изменилось
+                                        <textarea required maxlength="3000" @bind="news" @bind:event="oninput"></textarea>
+                                    </label>
+                                    <label>Ссылка на материал
+                                        <input type="url" @bind="link" maxlength="2048" placeholder="https://" />
+                                    </label>
+                                    @if (messages.Any())
+                                    {
+                                        <label>Связать с отзывом или откликом
+                                            <select @bind="feedbackId">
+                                                <option value="">Без ссылки</option>
+                                                @foreach (var message in messages)
+                                                {
+                                                    <option value="@message.Id">@message.Author · @Excerpt(message.Body)</option>
+                                                }
+                                            </select>
+                                        </label>
+                                    }
+                                    @if (publishError is not null)
+                                    {
+                                        <div role="alert" class="validation-message">@publishError</div>
+                                    }
+                                    <button class="action" disabled="@(busy || string.IsNullOrWhiteSpace(news))">Опубликовать</button>
+                                </form>
+                            </details>
+                        }
+                        @foreach (var update in details.Updates)
+                        {
+                            <article class="entry" id="post-@update.Id">
+                                <small><a class="permalink" href="#post-@update.Id">@Date(update.CreatedAt)</a> · <a href="/profiles/@update.AuthorId">@update.Author</a> · @ProjectStageText.Get(update.Stage)</small>
+                                @if (update.Headline != null) { <h3>@update.Headline</h3> }
+                                <p class="body-text">@update.Body</p>
+                                <div class="resources">
+                                    @if (update.Link != null)
+                                    {
+                                        <a href="@update.Link" target="_blank" rel="noopener noreferrer">Открыть материал ↗</a>
+                                    }
+                                    @if (update.FeedbackId is Guid original && messages.Any(m => m.Id == original))
+                                    {
+                                        <a href="#feedback-@original">Исходное сообщение</a>
+                                    }
+                                </div>
+                            </article>
+                        }
+                    </section>
                 }
-                <h2>История проекта</h2>
+                <section id="comments">
+                    <h2>Отзывы · @details.Comments.Count</h2>
+                    @if (signedIn)
+                    {
+                        <form @onsubmit="Comment" @onsubmit:preventDefault>
+                            <textarea aria-label="Отзыв" placeholder="Что получилось, а что стоит изменить?" required
+                                      maxlength="2000" @bind="comment" @bind:event="oninput"></textarea>
+                            @if (commentError is not null)
+                            {
+                                <div role="alert" class="validation-message">@commentError</div>
+                            }
+                            <button class="action" disabled="@(busy || string.IsNullOrWhiteSpace(comment))">Отправить</button>
+                        </form>
+                    }
+                    else
+                    {
+                        <a href="@AccountLinks.Login(Navigation)" data-enhance-nav="false">Войдите, чтобы оставить отзыв</a>
+                    }
+                    @foreach (var message in details.Comments)
+                    {
+                        <FeedbackEntry Message="message" Changed="RefreshAsync" @key="message.Id" />
+                    }
+                </section>
                 @if (p.CanEdit)
                 {
-                    <details class="publish">
-                        <summary>Добавить новость</summary>
-                        <form @onsubmit="Publish" @onsubmit:preventDefault>
-                            <label>Этап
-                                <select @bind="stage">
-                                    @foreach (var value in Enum.GetValues<ProjectStage>())
-                                    {
-                                        <option value="@value">@ProjectStageText.Get(value)</option>
-                                    }
-                                </select>
-                            </label>
-                            <label>Кого ищете
-                                <textarea maxlength="500" @bind="help" placeholder="Очистите, чтобы закрыть набор"></textarea>
-                            </label>
-                            <label>Что изменилось
-                                <textarea required maxlength="3000" @bind="news" @bind:event="oninput"></textarea>
-                            </label>
-                            @if (publishError is not null)
-                            {
-                                <div role="alert" class="validation-message">@publishError</div>
-                            }
-                            <button class="action" disabled="@(busy || string.IsNullOrWhiteSpace(news))">Опубликовать</button>
-                        </form>
-                    </details>
-                }
-                @foreach (var update in details.Updates)
-                {
-                    <div class="entry">
-                        <small>@Date(update.CreatedAt) · <a href="/profiles/@update.AuthorId">@update.Author</a></small>
-                        <strong>@ProjectStageText.Get(update.Stage!.Value)</strong>
-                        <p class="body-text">@update.Body</p>
-                    </div>
-                }
-                <div class="entry"><small>@Date(p.CreatedAt)</small>Проект создан</div>
-            </aside>
-            <section id="comments">
-                <h2>Отзывы · @details.Comments.Count</h2>
-                @if (signedIn)
-                {
-                    <form @onsubmit="Comment" @onsubmit:preventDefault>
-                        <textarea aria-label="Отзыв" placeholder="Оставьте отзыв или предложите помощь" required
-                                  maxlength="2000" @bind="comment" @bind:event="oninput"></textarea>
-                        @if (commentError is not null)
+                    <section id="tasks">
+                        <h2>Задачи · @p.TaskCount</h2>
+                        <details class="task-create">
+                            <summary class="add-task">Добавить задачу</summary>
+                            <form @onsubmit="AddTask" @onsubmit:preventDefault>
+                                <fieldset class="task-draft" disabled="@busy">
+                                    <p>После создания дедлайн изменить нельзя. Срок истекает в конце дня по Москве.</p>
+                                    <TaskFields Draft="draft" People="details.Members" @key="draft" />
+                                    <button class="action mt-2">Создать задачу</button>
+                                </fieldset>
+                            </form>
+                        </details>
+                        @if (taskError is not null)
                         {
-                            <div role="alert" class="validation-message">@commentError</div>
+                            <p class="validation-message" role="alert">@taskError</p>
                         }
-                        <button class="action" disabled="@(busy || string.IsNullOrWhiteSpace(comment))">Отправить</button>
-                    </form>
+                        @foreach (var item in details.Tasks)
+                        {
+                            <fieldset class="task-card" id="task-@item.Id" disabled="@busy" @key="item.Id">
+                                <legend class="task-title">@item.Title</legend>
+                                <TaskDeadline Item="item" />
+                                <details class="task-edit">
+                                    <summary>Изменить задачу · @(details.Members.FirstOrDefault(m => m.Id == item.AssigneeId)?.Name ?? "Без исполнителя")</summary>
+                                    <TaskFields Item="item" People="details.Members"
+                                        PriorityChanged="value => RunTask(() => Projects.SetTaskPriorityAsync(Id, item.Id, value))"
+                                        StageChanged="value => RunTask(() => Projects.SetTaskStageAsync(Id, item.Id, value))"
+                                        Assigned="value => RunTask(() => Projects.AssignTaskAsync(Id, item.Id, value))" />
+                                </details>
+                            </fieldset>
+                        }
+                    </section>
                 }
-                else
-                {
-                    <a href="@AccountLinks.Login(Navigation)" data-enhance-nav="false">Войдите, чтобы оставить отзыв</a>
-                }
-                @foreach (var message in details.Comments)
-                {
-                    <article class="entry">
-                        <strong><a href="/profiles/@message.AuthorId">@message.Author</a></strong>
-                        <AuthorizeView Roles="Administrator">
-                            <AdminControls Id="message.Id" Label="@message.Author" Comment Changed="RefreshAsync" @key="message.Id" />
-                        </AuthorizeView>
-                        <small>@Date(message.CreatedAt)</small>
-                        <p class="body-text">@message.Body</p>
-                    </article>
-                }
-            </section>
+            </div>
         </div>
     }
 </div>
@@ -175,10 +243,13 @@
 @code {
     [Parameter] public Guid Id { get; set; }
     private ProjectDetailsDto? details;
-    private string? error, help, commentError, publishError;
+    private string? error, headline, link, trailer, trailerError, commentError, publishError;
+    private Guid? feedbackId;
+    private bool editingTrailer;
+    private bool signedIn => details?.SignedIn == true;
     private string news = "", comment = "";
     private ProjectStage stage;
-    private bool signedIn, busy, loading;
+    private bool busy, loading;
     private Guid commentId = Guid.NewGuid(), updateId = Guid.NewGuid();
 
     private static string Date(DateTime value) =>
@@ -195,8 +266,12 @@
         commentError = publishError = null;
         commentId = Guid.NewGuid();
         updateId = Guid.NewGuid();
-        await Run(async () => signedIn = await Account.GetUserIdAsync() is not null);
-        loading = false;
+        headline = link = trailerError = null;
+        feedbackId = null;
+        editingTrailer = false;
+        var current = Id;
+        await RefreshAsync();
+        if (Id == current) loading = false;
     }
 
     private NewTaskInput draft = new();
@@ -213,7 +288,32 @@
 
     private Task RefreshAsync() => Run(() => Task.CompletedTask);
 
-    private Task Follow() => Run(() => Projects.SetInterestAsync(Id, following: !details!.Project.Following));
+    private static bool DirectVideo(string url) =>
+        Path.GetExtension(new Uri(url).AbsolutePath).ToLowerInvariant() is ".mp4" or ".webm";
+
+    private static string Excerpt(string text) => text.Length <= 60 ? text : text[..60] + "…";
+
+    private void EditTrailer()
+    {
+        trailer = details!.Project.TrailerUrl;
+        trailerError = null;
+        editingTrailer = true;
+    }
+
+    private Task SaveTrailer() => Run(async () =>
+    {
+        await Projects.SaveTrailerAsync(Id, trailer);
+        editingTrailer = false;
+    }, message => trailerError = message);
+
+    private bool? following;
+    private Task Follow() => Run(async () =>
+    {
+        var next = !(following ?? details!.Project.Following);
+        var projectId = Id;
+        await Projects.SetInterestAsync(projectId, following: next);
+        if (projectId == Id) following = next;
+    }, refresh: false);
 
     private Task Comment() => Run(async () =>
     {
@@ -224,12 +324,14 @@
 
     private Task Publish() => Run(async () =>
     {
-        await Projects.PublishAsync(Id, news, stage, help, updateId);
+        await Projects.PublishAsync(Id, news, stage, headline, updateId, link, feedbackId);
+        headline = link = null;
+        feedbackId = null;
         news = "";
         updateId = Guid.NewGuid();
     }, message => publishError = message);
 
-    private async Task Run(Func<Task> action, Action<string?>? validation = null)
+    private async Task Run(Func<Task> action, Action<string?>? validation = null, bool refresh = true)
     {
         if (busy && !loading) return;
         var projectId = Id;
@@ -239,13 +341,14 @@
         try
         {
             await action();
+            if (!refresh || projectId != Id) return;
             var result = await Projects.GetProjectAsync(projectId);
             if (projectId != Id) return;
+            following = null;
             details = result;
             if (details is not null && (loading || news.Length == 0))
             {
                 stage = details.Project.Stage;
-                help = details.Project.HelpNeeded;
             }
         }
         catch (ValidationException ex) when (validation is not null)
