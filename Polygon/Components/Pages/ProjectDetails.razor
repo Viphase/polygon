@@ -1,4 +1,5 @@
 @page "/projects/{Id:guid}"
+@using Polygon.Services.Projects
 @using System.ComponentModel.DataAnnotations
 @inject ProjectService Projects
 @inject CurrentAccountService Account
@@ -51,10 +52,42 @@
                         <a class="action" href="@AccountLinks.Login(Navigation)" data-enhance-nav="false">Подписаться</a>
                     }
                 </div>
+                @if (p.CanEdit)
+                {
+                    <h2 class="mt-4">Задачи <small>@details.TaskCount</small></h2>
+                    <details class="task-create">
+                        <summary class="add-task">Добавить задачу</summary>
+                        <form @onsubmit="AddTask" @onsubmit:preventDefault>
+                            <fieldset class="task-draft" disabled="@busy">
+                                <p>После создания дедлайн изменить нельзя. Срок истекает в конце дня по Москве.</p>
+                                <TaskFields Draft="draft" People="details.Members" @key="draft" />
+                                <button class="action mt-2">Создать задачу</button>
+                            </fieldset>
+                        </form>
+                    </details>
+                    @if (taskError is not null)
+                    {
+                        <p class="validation-message" role="alert">@taskError</p>
+                    }
+                    @foreach (var item in details.Tasks)
+                    {
+                        <fieldset class="task-card" id="task-@item.Id" disabled="@busy" @key="item.Id">
+                            <legend class="task-title">@item.Title</legend>
+                            <TaskDeadline Item="item" />
+                            <details class="task-edit">
+                                <summary>Изменить задачу · @(details.Members.FirstOrDefault(m => m.Id == item.AssigneeId)?.Name ?? "Без исполнителя")</summary>
+                                <TaskFields Item="item" People="details.Members"
+                                    PriorityChanged="value => RunTask(() => Projects.SetTaskPriorityAsync(Id, item.Id, value))"
+                                    StageChanged="value => RunTask(() => Projects.SetTaskStageAsync(Id, item.Id, value))"
+                                    Assigned="value => RunTask(() => Projects.AssignTaskAsync(Id, item.Id, value))" />
+                            </details>
+                        </fieldset>
+                    }
+                }
             </section>
             <aside>
                 <h2>Команда</h2>
-                <p>@string.Join(", ", details.Members.DefaultIfEmpty(p.OwnerName))</p>
+                <p>@string.Join(", ", details.Members.Select(m => m.Name).DefaultIfEmpty(p.OwnerName))</p>
                 @if (!string.IsNullOrWhiteSpace(p.HelpNeeded))
                 {
                     <h2>Нужна помощь</h2>
@@ -64,7 +97,7 @@
                 @if (details.TaskCount > 0)
                 {
                     <h2>Выполнено задач</h2>
-                    <progress value="@details.CompletedTasks" max="@details.TaskCount"></progress>
+                    <progress class="task-progress" aria-label="Выполнено задач" value="@details.CompletedTasks" max="@details.TaskCount"></progress>
                     <span>@details.CompletedTasks из @details.TaskCount</span>
                 }
                 <h2>История проекта</h2>
@@ -156,6 +189,8 @@
         if (details?.Project.Id == Id) return;
         loading = true;
         details = null;
+        draft = new();
+        taskError = null;
         news = comment = "";
         commentError = publishError = null;
         commentId = Guid.NewGuid();
@@ -163,6 +198,18 @@
         await Run(async () => signedIn = await Account.GetUserIdAsync() is not null);
         loading = false;
     }
+
+    private NewTaskInput draft = new();
+    private string? taskError;
+
+    private Task RunTask(Func<Task> action) => Run(action, message => taskError = message);
+
+    private Task AddTask() => RunTask(async () =>
+    {
+        var current = draft;
+        await Projects.AddTaskAsync(Id, current);
+        if (current == draft) draft = new();
+    });
 
     private Task RefreshAsync() => Run(() => Task.CompletedTask);
 

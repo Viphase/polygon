@@ -5,6 +5,7 @@ namespace Polygon.Services.Projects;
 
 public sealed class CreateProjectInput
 {
+    public List<NewTaskInput> Tasks { get; } = [];
     public Guid? TeamId { get; set; }
     public byte[]? Cover { get; set; }
     public string? Website { get; set; }

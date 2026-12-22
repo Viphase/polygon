@@ -1,0 +1,57 @@
+@page "/my-tasks"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@using Polygon.Services.Projects
+@inject ProjectService Projects
+@inject ILogger<MyTasks> Logger
+
+<PageTitle>Мои задачи — Polygon</PageTitle>
+<ProfileShell Title="Мои задачи">
+    @if (failed)
+    {
+        <p role="alert" class="validation-message">Не удалось загрузить задачи.</p>
+        <button type="button" class="secondary" @onclick="LoadAsync">Повторить</button>
+    }
+    else if (tasks is null)
+    {
+        <p role="status">Загружаем задачи…</p>
+    }
+    else if (tasks.Count == 0)
+    {
+        <p>Вам пока не назначили задач.</p>
+        <a href="/mine">Мои проекты</a>
+    }
+    else
+    {
+        @foreach (var group in tasks.GroupBy(t => t.Item.Stage == WorkStage.Completed))
+        {
+            <h2 class="mt-4">@(group.Key ? "Выполнены" : "Активные") · @group.Count()</h2>
+            @foreach (var row in group)
+            {
+                var item = row.Item;
+                <article class="task-card" @key="item.Id">
+                    <a href="/projects/@row.ProjectId#task-@item.Id">@row.ProjectTitle</a>
+                    <h3 class="task-title mt-2">@item.Title</h3>
+                    <TaskDeadline Item="item" />
+                </article>
+            }
+        }
+    }
+</ProfileShell>
+
+@code {
+    private List<AssignedTask>? tasks;
+    private bool failed;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        failed = false;
+        try { tasks = await Projects.GetMyTasksAsync(); }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Ошибка загрузки назначенных задач");
+            failed = true;
+        }
+    }
+}

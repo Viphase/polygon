@@ -1,5 +1,6 @@
 """Windows integration check. Requires built Debug app, PostgreSQL tools, Chrome and Playwright."""
 import ctypes
+import sys
 import threading
 import os
 import secrets
@@ -47,6 +48,10 @@ def check_browser():
         run(*app, "--grant-admin", "schooladmin", cwd=root / "Polygon")
         login(admin, "schooladmin")
         login(student, "studenttest")
+        if "--tasks" in sys.argv:
+            check_tasks(student, admin)
+            browser.close()
+            return
         for route in ("/admin", "/statistics"):
             student.goto(route)
             assert "/account/access-denied" in student.url
@@ -302,6 +307,97 @@ def check_profiles(admin, student):
     print("PASS mobile and desktop team invitations, team publishing, membership and galleries")
 
 
+def check_tasks(page, outsider):
+    from datetime import datetime, timedelta, timezone
+
+    def fits():
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+    def create(title):
+        page.goto("/projects/create")
+        page.wait_for_timeout(800)
+        page.fill(".project-editor input[maxlength='150']", title)
+        page.fill("#word-count + textarea", "Создаём карту интересных мест для прогулок и экскурсий по нашему городу вместе")
+        fits()
+
+    def publish(title):
+        page.click(".project-editor button[type=submit]")
+        expect(page.locator("h1")).to_have_text(title)
+        page.reload()
+        expect(page.locator("h1")).to_have_text(title)
+        page.wait_for_timeout(600)
+
+    def fill_task(name):
+        fields = page.locator(".task-draft")
+        fields.locator("input[maxlength='200']").fill(name)
+        fields.locator("input[type=date]").fill(datetime.now(timezone(timedelta(hours=3))).date().isoformat())
+        fields.locator("select").nth(1).select_option("High")
+        fields.locator("select").last.select_option(index=1)
+
+    sql("main", f"""insert into project_members(project_id, profile_id, team_role, joined_at)
+        select '{project}', id, 'Member', now() from profiles where display_name like '%studenttest'""")
+    page.goto("/projects/" + project)
+    expect(page.locator("h1")).to_have_text("Sample")
+    expect(page.locator(".task-card .Overdue")).to_have_count(1)
+    expect(page.locator(".priority-badge.Normal")).to_have_count(1)
+    print("PASS opening migrated project with overdue task")
+    create("Пробный проект")
+    publish("Пробный проект")
+    print("PASS create and reopen without tasks")
+    create("Карта города")
+    page.click(".add-task")
+    fill_task("Проверить маршрут")
+    publish("Карта города")
+    expect(page.locator(".task-card .Soon")).to_have_count(1)
+    expect(page.locator(".priority-badge.High")).to_have_count(1)
+    outsider.goto(page.url)
+    expect(outsider.locator("h1")).to_have_text("Карта города")
+    expect(outsider.locator(".task-card")).to_have_count(0)
+    page.click(".task-create summary")
+    fill_task("Собрать отзывы")
+    page.click(".task-create button")
+    expect(page.locator(".task-card")).to_have_count(2)
+    page.locator(".task-edit summary").first.click()
+    page.locator(".task-edit select").first.select_option("Completed")
+    expect(page.locator(".stage-badge.Completed")).to_have_count(1)
+    page.reload()
+    expect(page.locator(".stage-badge.Completed")).to_have_count(1)
+    print("PASS task creation, private access, priority, deadline and stage persistence")
+    details_url = page.url
+    page.goto("/account/settings")
+    profile = page.get_by_role("navigation", name="Личный кабинет")
+    profile.get_by_role("link", name="Задачи", exact=True).click()
+    page.wait_for_url("**/my-tasks")
+    expect(profile.locator("a.active")).to_have_text("Задачи")
+    expect(page.locator(".task-card")).to_have_count(2)
+    guest = page.context.browser.new_page(ignore_https_errors=True)
+    guest.goto(url + "/my-tasks")
+    expect(guest.locator(".task-card")).to_have_count(0)
+    assert "/account/login" in guest.url or guest.get_by_text("Требуется авторизация").is_visible()
+    guest.close()
+    print("PASS profile tasks tab, active state and guest restriction")
+    for path in (details_url, "/my-tasks", "/projects/create"):
+        page.goto(path)
+        page.wait_for_timeout(700)
+        if path == "/my-tasks":
+            expect(page.locator(".task-card")).to_have_count(2)
+        if path == "/projects/create":
+            page.click(".add-task")
+            expect(page.locator(".task-draft")).to_be_visible()
+        for width in (1280, 375, 320):
+            page.set_viewport_size({"width": width, "height": 850})
+            for mode in ("dark", "light"):
+                if page.locator("html").get_attribute("data-bs-theme") != mode:
+                    page.click(".theme-toggle")
+                expect(page.locator("html")).to_have_attribute("data-bs-theme", mode)
+                fits()
+                if output := os.getenv("POLYGON_TASK_SCREENSHOTS"):
+                    page.wait_for_timeout(300)
+                    name = path.split("/")[-1] if path.startswith("/") else "project"
+                    page.locator("main").screenshot(path=Path(output) / f"{name}-{width}-{mode}.png")
+    print("PASS my tasks, both themes and desktop/mobile widths")
+
+
 def run(*cmd, **kwargs):
     return (subprocess.run(cmd, check=True, env=env, stdout=subprocess.DEVNULL if "start" in cmd else subprocess.PIPE,
                           **kwargs).stdout or b"").strip()
@@ -386,6 +482,8 @@ with tempfile.TemporaryDirectory(prefix="polygon-admin-") as temp:
                     time.sleep(.25)
             try:
                 check_browser()
+                if "--tasks" in sys.argv:
+                    raise SystemExit(0)
                 result = run("dotnet", "run", "--file", "tests/AdminChecks.cs", cwd=root)
                 assert b"PASS service permissions" in result
                 print("PASS service permissions, self protection, stale sessions and external login")

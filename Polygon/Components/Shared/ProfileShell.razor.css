@@ -17,9 +17,11 @@ h1 { margin:6px 0 28px; font-size:clamp(30px,3vw,42px); }
     aside { position:static; margin-bottom:26px; }
     .identity { padding:0 4px 16px; }
     .identity img { width:46px; height:46px; }
-    nav { grid-template-columns:1fr 1.35fr 1fr; gap:4px; border-radius:26px; padding:4px; background:var(--subtle); }
+    nav { grid-template-columns:1fr 1.35fr 1fr 1fr; gap:4px; border-radius:26px; padding:4px; background:var(--subtle); }
     nav ::deep a { justify-content:center; font-size:clamp(12px,3vw,14px); padding:10px 2px; min-height:44px; gap:6px; }
     h1 { margin-bottom:20px; }
     .content ::deep .tiles { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
-@media(max-width:490px) { nav ::deep svg { display:none; } }
+@media(max-width:550px) {
+    nav { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}

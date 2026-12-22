@@ -1,74 +1,108 @@
 @page "/projects/create"
 @using Polygon.Services.Projects
 @attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@inject CurrentAccountService Account
 @inject TeamService Teams
 @inject ProjectCreationService Creation
 @inject NavigationManager Navigation
 
 <PageTitle>Создать проект — Polygon</PageTitle>
-<section class="editor">
+<section class="editor project-editor">
     <a class="back" href="/projects">← Все проекты</a>
-    <h1>Новый проект</h1>
+    <header class="editor-title">
+        <div>
+            <h1>Новый проект</h1>
+            <p>Расскажите о работе и распределите задачи.</p>
+        </div>
+        <svg viewBox="0 0 124 88" aria-hidden="true">
+            <path fill="currentColor" opacity=".22" d="M8 55 56 31 111 57 63 82Z"/>
+            <path fill="currentColor" opacity=".55" d="M8 43 56 19 111 45 63 70Z"/>
+            <path fill="currentColor" d="M8 31 56 7 111 33 63 58Z"/>
+            <path stroke="var(--paper)" stroke-width="4" fill="none" d="m43 32 13 7 22-12"/>
+        </svg>
+    </header>
     <EditForm Model="input" OnValidSubmit="Create" FormName="create-project">
         <DataAnnotationsValidator />
-        <label>Опубликовать от имени
-            <InputSelect @bind-Value="input.TeamId">
-                <option value="">Личный проект</option>
-                @foreach (var team in teams)
-                {
-                    <option value="@team.Id">Команда «@team.Name»</option>
-                }
-            </InputSelect>
-        </label>
-        @if (input.TeamId != null)
-        {
-            <small>Все участники команды смогут публиковать новости и менять этап проекта.</small>
-        }
-        else
-        {
-            <details>
-                <summary>Создать новую команду</summary>
-                <label>Название команды
-                    <input maxlength="60" @bind="newTeam" @bind:event="oninput" />
-                </label>
-                <button class="secondary mt-2" type="button" @onclick="CreateTeamAsync"
-                        disabled="@(busy || string.IsNullOrWhiteSpace(newTeam))">Создать и выбрать</button>
-            </details>
-        }
-        <label>Название
-            <InputText @bind-Value="input.Title" maxlength="150" placeholder="Как называется проект?" />
-        </label>
-        <ValidationMessage For="() => input.Title" />
-        <label>Описание
-            <small id="word-count">Минимум @ProjectText.MinimumWords слов · сейчас @words</small>
-            <InputTextArea @bind-Value="input.Description" rows="5" maxlength="5000"
-                           aria-describedby="word-count" @oninput="CountWords"
-                           placeholder="Что вы делаете, для кого и что уже можно попробовать?" />
-        </label>
-        <ValidationMessage For="() => input.Description" />
-        <label>Обложка <small>JPEG, PNG или WebP до 10 МБ · по желанию</small>
-            <InputFile OnChange="Upload" accept="image/jpeg,image/png,image/webp" disabled="@(uploading || busy)" />
-        </label>
-        @if (preview is not null)
-        {
-            <img class="hero-cover" src="@preview" alt="Предпросмотр обложки" />
-            <button type="button" class="secondary" @onclick="RemoveCover">Убрать обложку</button>
-        }
-        <label>Ссылка на работу <small>по желанию</small>
-            <InputText @bind-Value="input.Website" type="url" maxlength="2048" placeholder="https://" />
-        </label>
-        <label>Этап
-            <InputSelect @bind-Value="input.Stage">
-                @foreach (var stage in Enum.GetValues<ProjectStage>())
-                {
-                    <option value="@stage">@ProjectStageText.Get(stage)</option>
-                }
-            </InputSelect>
-        </label>
-        <label>Кого ищете <small>по желанию</small>
-            <InputTextArea @bind-Value="input.HelpNeeded" maxlength="500" placeholder="Например, нужны тестеры на Android" />
-        </label>
-        <ValidationMessage For="() => input.HelpNeeded" />
+        <section class="form-panel">
+            <h2><span>01</span>О проекте</h2>
+            <label>Название
+                <InputText @bind-Value="input.Title" maxlength="150" placeholder="Как называется проект?" />
+            </label>
+            <ValidationMessage For="() => input.Title" />
+            <label>Описание
+                <small id="word-count">Минимум @ProjectText.MinimumWords слов · сейчас @words</small>
+                <InputTextArea @bind-Value="input.Description" rows="5" maxlength="5000"
+                               aria-describedby="word-count" @oninput="CountWords"
+                               placeholder="Что вы делаете, для кого и что уже можно попробовать?" />
+            </label>
+            <ValidationMessage For="() => input.Description" />
+            <label>Обложка <small>JPEG, PNG или WebP до 10 МБ · по желанию</small>
+                <InputFile OnChange="Upload" accept="image/jpeg,image/png,image/webp" disabled="@(uploading || busy)" />
+            </label>
+            @if (preview is not null)
+            {
+                <img class="hero-cover" src="@preview" alt="Предпросмотр обложки" />
+                <button type="button" class="secondary" @onclick="RemoveCover">Убрать обложку</button>
+            }
+            <label>Ссылка на работу <small>по желанию</small>
+                <InputText @bind-Value="input.Website" type="url" maxlength="2048" placeholder="https://" />
+            </label>
+        </section>
+        <section class="form-panel">
+            <h2><span>02</span>Команда и этап</h2>
+            <label>Опубликовать от имени
+                <InputSelect @bind-Value="input.TeamId" @bind-Value:after="ResetAssignments" disabled="@busy">
+                    <option value="">Личный проект</option>
+                    @foreach (var team in teams)
+                    {
+                        <option value="@team.Id">Команда «@team.Name»</option>
+                    }
+                </InputSelect>
+            </label>
+            @if (input.TeamId != null)
+            {
+                <small>Все участники команды смогут управлять задачами, публиковать новости и менять этап проекта.</small>
+            }
+            else
+            {
+                <details>
+                    <summary>Создать новую команду</summary>
+                    <label>Название команды
+                        <input maxlength="60" @bind="newTeam" @bind:event="oninput" />
+                    </label>
+                    <button class="secondary mt-2" type="button" @onclick="CreateTeamAsync"
+                            disabled="@(busy || string.IsNullOrWhiteSpace(newTeam))">Создать и выбрать</button>
+                </details>
+            }
+            <label>Этап
+                <InputSelect @bind-Value="input.Stage">
+                    @foreach (var stage in Enum.GetValues<ProjectStage>())
+                    {
+                        <option value="@stage">@ProjectStageText.Get(stage)</option>
+                    }
+                </InputSelect>
+            </label>
+            <label>Кого ищете <small>по желанию</small>
+                <InputTextArea @bind-Value="input.HelpNeeded" maxlength="500" placeholder="Например, нужны тестеры на Android" />
+            </label>
+            <ValidationMessage For="() => input.HelpNeeded" />
+        </section>
+        <section class="form-panel">
+            <h2><span>03</span>Задачи <small>по желанию</small></h2>
+            <p>Дедлайн действует до конца выбранного дня по Москве. После создания задачи изменить его нельзя.</p>
+            @for (int i = 0; i < input.Tasks.Count; i++)
+            {
+                var draft = input.Tasks[i];
+                <fieldset class="task-draft" disabled="@busy" @key="draft">
+                    <div class="draft-title">
+                        <strong>Задача @(i + 1)</strong>
+                        <button type="button" @onclick="() => input.Tasks.Remove(draft)">Убрать задачу</button>
+                    </div>
+                    <TaskFields Draft="draft" People="Participants" />
+                </fieldset>
+            }
+            <button type="button" class="add-task" disabled="@busy" @onclick="() => input.Tasks.Add(new())">Добавить задачу</button>
+        </section>
         @if (error is not null)
         {
             <p class="validation-message" role="alert">@error</p>
@@ -81,6 +115,17 @@
 
 @code {
     private readonly CreateProjectInput input = new();
+    private Guid ownerId;
+    private IEnumerable<TeamPerson> Participants =>
+        teams.FirstOrDefault(t => t.Id == input.TeamId)?.People ?? [new(ownerId, "Я", true)];
+
+    private void ResetAssignments()
+    {
+        foreach (var draft in input.Tasks)
+            if (!Participants.Any(p => p.Accepted && p.Id == draft.AssigneeId))
+                draft.AssigneeId = null;
+    }
+
     private List<TeamInfo> teams = [];
     [SupplyParameterFromQuery(Name = "team")] public string? Team { get; set; }
 
@@ -88,6 +133,7 @@
     {
         try
         {
+            ownerId = await Account.RequireUserIdAsync();
             teams = (await Teams.ListAsync()).Where(t => t.Accepted).ToList();
             if (Guid.TryParse(Team, out var id) && teams.Any(t => t.Id == id)) input.TeamId = id;
         }
@@ -105,6 +151,7 @@
             newTeam = "";
             teams = (await Teams.ListAsync()).Where(t => t.Accepted).ToList();
             input.TeamId = id;
+            ResetAssignments();
         }
         catch (System.ComponentModel.DataAnnotations.ValidationException ex) { error = ex.Message; }
         catch (Exception) { error = "Не удалось обновить команды. Проверьте список в профиле."; }

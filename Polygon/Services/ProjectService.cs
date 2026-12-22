@@ -32,7 +32,7 @@ public sealed record ProjectMessage(Guid AuthorId, string Author, string Body, D
 public sealed record PublicProfileDto(string DisplayName, bool HasAvatar, List<ProjectFeedItem> Projects, bool HasMore);
 
 public sealed record ProjectDetailsDto(
-    ProjectFeedItem Project, List<string> Members, int TaskCount, int CompletedTasks,
+    ProjectFeedItem Project, List<TeamPerson> Members, List<TaskInfo> Tasks, int TaskCount, int CompletedTasks,
     List<ProjectMessage> Updates, List<ProjectMessage> Comments);
 
 public sealed class ProjectService(
@@ -117,16 +117,79 @@ public sealed class ProjectService(
         if (card is null) return null;
 
         var members = await db.ProjectMembers.Where(m => m.ProjectId == id)
-            .OrderBy(m => m.JoinedAt).Select(m => m.Profile.DisplayName).ToListAsync();
-        var tasks = await db.Tasks.Where(t => t.ProjectId == id)
-            .Select(t => t.CompletedAt != null).ToListAsync();
+            .OrderBy(m => m.JoinedAt).Select(m => new TeamPerson(m.ProfileId, m.Profile.DisplayName, true)).ToListAsync();
+        var query = db.Tasks.Where(t => t.ProjectId == id && !t.Project.IsHidden);
+        List<TaskInfo> tasks = [];
+        int total, completed;
+        if (card.CanEdit)
+        {
+            tasks = await query.OrderBy(t => t.DueAt).ThenBy(t => t.CreatedAt)
+                .Select(t => new TaskInfo(t.Id, t.Title, t.DueAt, t.AssigneeId,
+                    t.CompletedAt != null ? WorkStage.Completed :
+                    t.SubmittedAt != null ? WorkStage.Submitted : WorkStage.InProgress, t.Priority)).ToListAsync();
+            total = tasks.Count;
+            completed = tasks.Count(t => t.Stage == WorkStage.Completed);
+        }
+        else
+        {
+            var counts = await query.GroupBy(t => t.ProjectId)
+                .Select(g => new { Total = g.Count(), Done = g.Count(t => t.CompletedAt != null) })
+                .SingleOrDefaultAsync();
+            total = counts?.Total ?? 0;
+            completed = counts?.Done ?? 0;
+        }
         var updates = await db.Updates.Where(u => u.ProjectId == id)
             .OrderByDescending(u => u.CreatedAt)
             .Select(u => new ProjectMessage(u.AuthorId, u.Author.DisplayName, u.Body, u.CreatedAt, u.Stage, u.Id)).ToListAsync();
         var comments = await db.Feedbacks.Where(f => f.ProjectId == id && !f.IsHidden)
             .OrderByDescending(f => f.CreatedAt)
             .Select(f => new ProjectMessage(f.AuthorId, f.Author.DisplayName, f.Body, f.CreatedAt, null, f.Id)).ToListAsync();
-        return new(card, members, tasks.Count, tasks.Count(done => done), updates, comments);
+        return new(card, members, tasks, total, completed, updates, comments);
+    }
+
+    public async Task<List<AssignedTask>> GetMyTasksAsync()
+    {
+        var viewer = await account.RequireUserIdAsync();
+        await using var db = await dbFactory.CreateDbContextAsync();
+        return await TaskRules.AssignedTo(db.Tasks, viewer).ToListAsync();
+    }
+
+    public Task SetTaskPriorityAsync(Guid projectId, Guid taskId, TaskPriority priority) =>
+        UpdateTaskAsync(projectId, taskId, (task, _) => TaskRules.SetPriority(task, priority));
+
+    public async Task AddTaskAsync(Guid projectId, NewTaskInput input)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync();
+        var members = await RequireTaskAccessAsync(db, projectId);
+        var task = input.Create(members, DateTime.UtcNow);
+        task.ProjectId = projectId;
+        db.Tasks.Add(task);
+        await db.SaveChangesAsync();
+    }
+
+    public Task SetTaskStageAsync(Guid projectId, Guid taskId, WorkStage stage) =>
+        UpdateTaskAsync(projectId, taskId, (task, _) => TaskRules.SetStage(task, stage, DateTime.UtcNow));
+
+    public Task AssignTaskAsync(Guid projectId, Guid taskId, Guid? person) =>
+        UpdateTaskAsync(projectId, taskId, (task, members) => TaskRules.Assign(task, person, members));
+
+    private async Task UpdateTaskAsync(Guid projectId, Guid taskId, Action<ProjectTask, List<Guid>> change)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync();
+        var members = await RequireTaskAccessAsync(db, projectId);
+        var task = await db.Tasks.SingleOrDefaultAsync(t => t.ProjectId == projectId && t.Id == taskId)
+            ?? throw new ValidationException("Задача не найдена.");
+        change(task, members);
+        await db.SaveChangesAsync();
+    }
+
+    private async Task<List<Guid>> RequireTaskAccessAsync(AppDbContext db, Guid projectId)
+    {
+        var viewer = await account.RequireUserIdAsync();
+        return await db.Projects.Where(p => p.Id == projectId && !p.IsHidden &&
+                (p.OwnerId == viewer || p.Members.Any(m => m.ProfileId == viewer)))
+            .Select(p => p.Members.Select(m => m.ProfileId).ToList())
+            .SingleOrDefaultAsync() ?? throw new ValidationException("Нет доступа к задачам проекта.");
     }
 
     public async Task SetInterestAsync(Guid projectId, bool? supported = null, bool? following = null)

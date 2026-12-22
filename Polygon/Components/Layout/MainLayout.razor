@@ -9,6 +9,7 @@
             <NavLink href="/projects" Match="NavLinkMatch.All">Проекты</NavLink>
             <NavLink href="/following">Подписки</NavLink>
             <NavLink href="/mine">Мои проекты</NavLink>
+            <NavLink href="/my-tasks" aria-label="Мои задачи">Задачи</NavLink>
         </nav>
         <div class="tools">
             <button type="button" class="icon-btn theme-toggle" aria-label="Сменить тему" title="Сменить тему">
@@ -26,6 +27,7 @@
                         <summary aria-label="Мой аккаунт"><img src="/profiles/@(context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value)/avatar" alt="" /></summary>
                         <div class="flyout">
                             <a href="/account/settings">Личный кабинет</a>
+                            <a href="/my-tasks">Задачи</a>
                             <a href="/account/teams">Команды</a>
                             @if (context.User.IsInRole(Polygon.Data.Auth.AuthRoleSeeder.AdministratorRole))
                             {

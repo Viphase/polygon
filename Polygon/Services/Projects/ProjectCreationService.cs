@@ -111,7 +111,10 @@ public sealed class ProjectCreationService(
                 });
             }
 
-            // 5. Сохраняем проект и участника вместе.
+            foreach (var draft in input.Tasks)
+                project.Tasks.Add(draft.Create(members, now));
+
+            // Проект, участники и задачи сохраняются одной транзакцией.
             db.Projects.Add(project);
 
             await db.SaveChangesAsync();
@@ -125,6 +128,10 @@ public sealed class ProjectCreationService(
             return new ProjectCreationResult(
                 true,
                 project.Id);
+        }
+        catch (ValidationException ex)
+        {
+            return new(false, ErrorMessage: ex.Message);
         }
         catch (Exception ex)
         {
