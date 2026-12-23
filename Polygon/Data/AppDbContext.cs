@@ -54,6 +54,7 @@ public class AppDbContext(
         ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        modelBuilder.Entity<AdminEvent>().HasIndex(e => new { e.CreatedAt, e.Id }).IsDescending(true, false);
         modelBuilder.Entity<Profile>().Property(p => p.RegisteredAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
         modelBuilder.Entity<Profile>().ToTable(t => t.HasCheckConstraint("ck_reward_balance", "experience >= 0 AND vertices >= 0"));
         modelBuilder.Entity<RewardClaim>(e =>

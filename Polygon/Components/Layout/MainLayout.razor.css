@@ -28,13 +28,6 @@
     position: relative;
 }
 .site-nav ::deep a:is(:hover,.active), .login:hover { color: var(--accent); }
-.site-nav ::deep a.active::after {
-    content: "";
-    background: currentColor;
-    position: absolute;
-    inset: auto 0 -1px;
-    height: 3px;
-}
 .tools { margin-left: auto; gap: 20px; }
 .login { color: var(--ink); font-weight: 750; font-size: 15px; }
 .profile-menu { position: relative; }
@@ -62,7 +55,7 @@ summary img { display:block; background:var(--subtle); object-fit: cover; width:
     color: var(--ink);
     border-radius:var(--control-radius);
 }
-.flyout :is(a,button):hover { background: var(--subtle); }
+.flyout :is(a,button):is(:hover,:focus-visible) { color:var(--accent); }
 #blazor-error-ui {
     display: none;
     position: fixed;
@@ -90,7 +83,6 @@ summary img { display:block; background:var(--subtle); object-fit: cover; width:
         gap: 0;
     }
     .site-nav ::deep a { height: 55px; font-size: clamp(11px, 3.25vw, 14px); padding: 0 3px; }
-    .site-nav ::deep a.active::after { top: -1px; bottom: auto; }
     .wordmark { font-size: 24px; gap: 6px; }
     .wordmark img { width: 29px; height: 33px; }
     .tools { gap: 9px; }

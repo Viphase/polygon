@@ -35,6 +35,7 @@ public sealed class TeamService(IDbContextFactory<AppDbContext> factory, Current
         await using var db = await factory.CreateDbContextAsync();
         var team = new Team { OwnerId = id, Name = name, Members = [new TeamMember { ProfileId = id, Accepted = true }] };
         db.Teams.Add(team);
+        db.Record(id, team.Id, ActivityKind.TeamCreated, detail: name);
         await db.SaveChangesAsync();
         return team.Id;
     }
@@ -45,13 +46,15 @@ public sealed class TeamService(IDbContextFactory<AppDbContext> factory, Current
         await using var db = await factory.CreateDbContextAsync();
         await using var tx = await db.Database.BeginTransactionAsync();
         await LockAsync(db, teamId);
-        if (!await db.Teams.AnyAsync(t => t.Id == teamId && t.OwnerId == viewer))
-            throw new UnauthorizedAccessException();
+        var name = await db.Teams.Where(t => t.Id == teamId && t.OwnerId == viewer)
+            .Select(t => t.Name).SingleOrDefaultAsync() ?? throw new UnauthorizedAccessException();
 
         // Project membership and task assignments survive dissolution, including pending projects.
         await db.Projects.Where(p => p.TeamId == teamId)
             .ExecuteUpdateAsync(set => set.SetProperty(p => p.TeamId, (Guid?)null));
         await db.Teams.Where(t => t.Id == teamId).ExecuteDeleteAsync();
+        db.Record(viewer, teamId, ActivityKind.TeamDeleted, detail: name);
+        await db.SaveChangesAsync();
         await tx.CommitAsync();
     }
 
@@ -59,8 +62,8 @@ public sealed class TeamService(IDbContextFactory<AppDbContext> factory, Current
     {
         var id = await account.RequireUserIdAsync();
         await using var db = await factory.CreateDbContextAsync();
-        if (!await db.Teams.AnyAsync(t => t.Id == teamId && t.OwnerId == id))
-            throw new UnauthorizedAccessException();
+        var name = await db.Teams.Where(t => t.Id == teamId && t.OwnerId == id)
+            .Select(t => t.Name).SingleOrDefaultAsync() ?? throw new UnauthorizedAccessException();
 
         login = login.Trim().TrimStart('@');
         if (login.Length is < 3 or > 256) throw new ValidationException("Введите логин участника.");
@@ -70,12 +73,16 @@ public sealed class TeamService(IDbContextFactory<AppDbContext> factory, Current
         if (user is not { IsDeleted: false, IsBlocked: false } || !await db.Profiles.AnyAsync(p => p.Id == user.Id))
             throw new ValidationException("Пользователь недоступен. Проверьте логин.");
         if (user.Id == id) throw new ValidationException("Вы уже в команде.");
+        await using var tx = await db.Database.BeginTransactionAsync();
         var added = await db.Database.ExecuteSqlInterpolatedAsync($"""
             INSERT INTO team_members (team_id, profile_id, accepted)
             SELECT id, {user.Id}, false FROM teams WHERE id = {teamId} AND owner_id = {id}
             ON CONFLICT DO NOTHING
             """);
         if (added == 0) throw new ValidationException("Пользователь уже в команде или приглашён.");
+        db.Record(id, user.Id, ActivityKind.InvitationSent, detail: name);
+        await db.SaveChangesAsync();
+        await tx.CommitAsync();
     }
 
     // Serialize acceptance with project creation to include every accepted member exactly once.
@@ -93,8 +100,10 @@ public sealed class TeamService(IDbContextFactory<AppDbContext> factory, Current
         await using var db = await factory.CreateDbContextAsync();
         await using var tx = await db.Database.BeginTransactionAsync();
         await LockAsync(db, teamId);
-        var invitation = await db.TeamMembers.SingleOrDefaultAsync(m => m.TeamId == teamId &&
+        var invitation = await db.TeamMembers.Include(m => m.Team).SingleOrDefaultAsync(m => m.TeamId == teamId &&
             m.ProfileId == id && !m.Accepted) ?? throw new UnauthorizedAccessException();
+        db.Record(id, teamId, accept ? ActivityKind.InvitationAccepted : ActivityKind.InvitationDeclined,
+            detail: invitation.Team.Name);
         if (!accept) db.TeamMembers.Remove(invitation);
         else
         {

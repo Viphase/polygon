@@ -85,7 +85,12 @@ public sealed partial class RewardService(IDbContextFactory<AppDbContext> factor
         claim.ReviewerId = actor;
         claim.ReviewedAt = DateTime.UtcNow;
         claim.Reason = reason;
-        if (!accept) { claim.Status = RewardStatus.Rejected; return; }
+        if (!accept)
+        {
+            claim.Status = RewardStatus.Rejected;
+            db.Record(actor, claim.Id, ActivityKind.RewardRejected, claim.ProjectId, RewardRules.Label(claim.Kind));
+            return;
+        }
 
         var project = await db.Projects.Where(p => p.Id == claim.ProjectId && !p.IsHidden)
             .Select(p => new { p.OwnerId, p.Stage, p.TeamId }).SingleOrDefaultAsync()
@@ -115,6 +120,8 @@ public sealed partial class RewardService(IDbContextFactory<AppDbContext> factor
         {
             claim.Status = RewardStatus.Rejected;
             claim.Reason = "Достигнут лимит начислений";
+            db.Record(actor ?? claim.ConfirmedBy, claim.Id, ActivityKind.RewardRejected, claim.ProjectId,
+                $"{RewardRules.Label(claim.Kind)}, достигнут лимит");
             return;
         }
         bool first = claim.Kind == RewardKind.Publication && !await db.RewardEntries.AnyAsync(e =>
@@ -139,6 +146,17 @@ public sealed partial class RewardService(IDbContextFactory<AppDbContext> factor
         profile.Vertices = checked(profile.Vertices + entry.Vertices);
         if (profile.Experience < 0 || profile.Vertices < 0) throw new ValidationException("Недостаточно средств или опыта.");
         db.RewardEntries.Add(entry);
+        var activity = entry.Kind switch
+        {
+            RewardKind.Adjustment => ActivityKind.BalanceChanged,
+            RewardKind.Reversal => ActivityKind.Reversal,
+            RewardKind.Freeze => ActivityKind.Freeze,
+            RewardKind.Unfreeze => ActivityKind.Unfreeze,
+            _ => ActivityKind.RewardGranted
+        };
+        var detail = entry.Kind is RewardKind.Freeze or RewardKind.Unfreeze ? null :
+            $"{RewardRules.Label(entry.Kind)}, {entry.Experience:+0;-0;0} XP, {entry.Vertices:+0;-0;0} V";
+        db.Record(entry.ActorId, profile.Id, activity, detail: detail);
     }
 
     internal async Task CheckSupportAsync(AppDbContext db, AuthDbContext auth, Guid projectId)

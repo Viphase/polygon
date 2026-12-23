@@ -16,6 +16,7 @@
 
 @inject UserManager<ApplicationUser> UserManager
 @inject SignInManager<ApplicationUser> SignInManager
+@inject AuthDbContext AuthDb
 @inject IDbContextFactory<AppDbContext> DbFactory
 @inject NavigationManager Navigation
 
@@ -277,6 +278,7 @@ else
                 return;
             }
 
+            if (profile.DisplayName != newName) db.Record(user.Id, user.Id, ActivityKind.NameChanged);
             profile.DisplayName = newName;
 
             await db.SaveChangesAsync();
@@ -301,6 +303,7 @@ else
             return;
         }
 
+        await using var transaction = await AuthDb.Database.BeginTransactionAsync();
         var result = await UserManager.ChangePasswordAsync(
             user,
             PasswordForm!.CurrentPassword,
@@ -315,6 +318,12 @@ else
             return;
         }
 
+        AuthDb.AccountEvents.Add(new AdminEvent
+        {
+            ActorId = user.Id, TargetId = user.Id, Action = nameof(ActivityKind.PasswordChanged)
+        });
+        await AuthDb.SaveChangesAsync();
+        await transaction.CommitAsync();
         // Обновляем текущую сессию после изменения пароля.
         await SignInManager.RefreshSignInAsync(user);
 

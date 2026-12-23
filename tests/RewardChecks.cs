@@ -126,6 +126,8 @@ await Denied(() => projects.SetInterestAsync(id, following: true));
 state.User = await sign.CreateUserPrincipalAsync(helper);
 await projects.SetInterestAsync(id, following: true);
 Check((await projects.GetProjectAsync(id))!.Project.Following, "external subscription");
+await projects.SetInterestAsync(id, following: true);
+Check(await db.ContentEvents.CountAsync(e => e.Action == "Followed" && e.ProjectId == id) == 1, "idempotent subscription event");
 await projects.SetInterestAsync(id, following: false);
 state.User = await sign.CreateUserPrincipalAsync(admin);
 var moderation = sp.GetRequiredService<AdminService>();
@@ -277,6 +279,19 @@ state.User = await sign.CreateUserPrincipalAsync(member);
 var retained = (await projects.GetProjectAsync(teamProject))!;
 Check(retained.Project.CanConfirm && retained.Tasks.Single().AssigneeId == member.Id &&
     (await projects.GetProjectAsync(own))!.Project.CanEdit, "retain assignments and project membership");
+await Denied(() => moderation.HistoryAsync(0));
+state.User = await sign.CreateUserPrincipalAsync(admin);
+var audit = await moderation.HistoryAsync(0, 300);
+var postEvents = audit.Where(r => r.Entry.TargetId == pendingId).ToArray();
+Check(postEvents.Select(e => e.Entry.Action).SequenceEqual(new[] { "PostDeleted", "PostEdited", "PostAdded" })
+    && postEvents.All(e => e.Entry.ActorId == admin.Id && e.Entry.ProjectId == own &&
+        e.Target == changes.Title && e.Undo == null && e.Entry.Detail == null), "blog lifecycle and failed attempts");
+Check(audit.Any(e => e.Entry.Action == "TeamDeleted" && e.Entry.Detail == "Studio" && e.Entry.TargetId == team)
+    && audit.Count(e => e.Entry.Action == "ProjectEdited" && e.Entry.ProjectId == own) == 2
+    && audit.Any(e => e.Entry.Action == "TaskStageChanged" && e.Entry.TargetId == jobId)
+    && audit.Any(e => e.Entry.Action == "CommentAdded" && e.Entry.TargetId == comment)
+    && audit.Any(e => e.Entry.Action == "BalanceChanged" && e.Entry.TargetId == owner.Id), "user and reward events");
+Console.WriteLine("PASS activity journal and authorization");
 Console.WriteLine("PASS edit project, blog, team removal, live balance");
 Console.WriteLine("PASS migration, ranks, privacy, authorization, concurrency, limits, task, project, ledger");
 sealed class Session : AuthenticationStateProvider

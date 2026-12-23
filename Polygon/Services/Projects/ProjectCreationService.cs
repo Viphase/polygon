@@ -43,6 +43,7 @@ public sealed class ProjectCreationService(
         var description = input.Description.Trim();
         var website = ProjectText.Optional(input.Website);
         var trailer = ProjectText.Optional(input.TrailerUrl);
+        await using var tx = await db.Database.BeginTransactionAsync();
         var changed = await db.Projects
             .Where(p => p.Id == id && p.OwnerId == owner && !p.IsHidden && p.UpdatedAt == version)
             .ExecuteUpdateAsync(set =>
@@ -54,8 +55,12 @@ public sealed class ProjectCreationService(
                     .SetProperty(p => p.UpdatedAt, DateTime.UtcNow);
                 if (removeCover || input.Cover != null) set.SetProperty(p => p.Cover, input.Cover);
             });
-        return changed == 1 ? new(true, id) :
-            new(false, ErrorMessage: "Проект изменился или недоступен. Откройте его заново перед сохранением.");
+        if (changed != 1)
+            return new(false, ErrorMessage: "Проект изменился или недоступен. Откройте его заново перед сохранением.");
+        db.Record(owner, id, ActivityKind.ProjectEdited, id);
+        await db.SaveChangesAsync();
+        await tx.CommitAsync();
+        return new(true, id);
     }
 
     public async Task<ProjectCreationResult> CreateAsync(
@@ -144,6 +149,9 @@ public sealed class ProjectCreationService(
 
             // Проект, участники и задачи сохраняются одной транзакцией.
             db.Projects.Add(project);
+            db.Record(ownerId, project.Id, ActivityKind.ProjectSubmitted, project.Id);
+            foreach (var task in project.Tasks)
+                db.Record(ownerId, task.Id, ActivityKind.TaskAdded, project.Id, task.Title);
 
             await db.SaveChangesAsync();
             await RewardService.QueueAsync(db, project.Id, project.Id, ownerId, RewardKind.Moderation);

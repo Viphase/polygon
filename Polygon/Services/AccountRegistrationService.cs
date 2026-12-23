@@ -119,6 +119,7 @@ public sealed class AccountRegistrationService(
             };
 
             db.Profiles.Add(profile);
+            db.Record(user.Id, user.Id, ActivityKind.AccountCreated);
             await db.SaveChangesAsync();
 
             return new(true);

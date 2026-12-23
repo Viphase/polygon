@@ -27,7 +27,11 @@ public sealed class ProfileService(IDbContextFactory<AppDbContext> factory, Curr
         if (jpeg != null && (jpeg.Length > 400_000 || jpeg is not [0xff, 0xd8, 0xff, .., 0xff, 0xd9]))
             throw new InvalidDataException();
         await using var db = await factory.CreateDbContextAsync();
+        await using var tx = await db.Database.BeginTransactionAsync();
         var rows = await db.Profiles.Where(p => p.Id == id).ExecuteUpdateAsync(s => s.SetProperty(p => p.Avatar, jpeg));
         if (rows != 1) throw new InvalidOperationException();
+        db.Record(id, id, jpeg == null ? ActivityKind.AvatarRemoved : ActivityKind.AvatarChanged);
+        await db.SaveChangesAsync();
+        await tx.CommitAsync();
     }
 }

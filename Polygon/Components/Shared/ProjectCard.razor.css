@@ -1,6 +1,6 @@
 .work { overflow:hidden; padding:0; }
 .stage { display:flex; flex-wrap:wrap; gap:4px 12px; }
-.work-link:is(:hover,:focus-visible) h2, .work .author:hover { color:var(--accent); }
+.work-link:is(:hover,:focus-visible) h2 { color:var(--accent); }
 .work-link { color: inherit; display: block; }
 .work-link:focus-visible { outline-offset: -4px; }
 .cover {
@@ -13,7 +13,7 @@
 .work:nth-child(4n + 3) .cover { aspect-ratio: 1.5; }
 .work:nth-child(4n) .cover { aspect-ratio: 1.92; }
 .copy { padding: 18px 19px 0; overflow-wrap: anywhere; }
-h2 { margin: 6px 0 8px; font-size: clamp(19px, 1.5vw, 25px); letter-spacing: -.03em; }
+h2 { margin: 6px 0 8px; font-size: clamp(19px, 1.5vw, 25px); letter-spacing: -.03em; line-height:1.4; padding-bottom:.06em; }
 p, h2 {
     display: -webkit-box;
     -webkit-box-orient: vertical;
@@ -31,13 +31,13 @@ p { color: var(--secondary); font-size: 14px; line-height: 1.55; -webkit-line-cl
     gap: 6px;
 }
 .author { display:inline-flex; align-items:center; gap:4px; margin-right:auto; min-width:0; color:inherit; }
-.author span { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.author span { line-height:1.5; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
 .comments { display: inline-flex; gap: 5px; align-items: center; color: inherit; min-height: 40px; }
 .comments:hover { color: var(--accent); }
 .comments svg { width: 17px; }
 @media (max-width: 730px) {
     .copy { padding: 12px 11px 0; }
-    h2 { font-size: 17px; margin: 5px 0; line-height: 1.25; }
+    h2 { font-size: 17px; margin: 5px 0; }
     p { font-size: 12px; line-height: 1.5; }
     .stage { font-size: 11px; }
     .byline { flex-wrap: wrap; padding: 10px 10px 2px; gap: 0; font-size: 11px; }

@@ -120,7 +120,7 @@ public sealed class AdminService(CurrentAccountService current, IServiceScopeFac
         var recent = (await Recent(auth.AccountEvents)).Concat(await Recent(db.ContentEvents))
             .OrderByDescending(e => e.CreatedAt).ThenBy(e => e.Id).ToList();
         var entries = recent.Skip(page * PageSize).Take(limit + 1).ToList();
-        var targets = entries.Select(e => e.TargetId).Distinct().ToArray();
+        var targets = entries.Select(e => e.ProjectId ?? e.TargetId).Distinct().ToArray();
         var ids = entries.Select(e => e.ActorId).Concat(targets.Select(id => (Guid?)id)).ToArray();
         var names = await auth.Users.Where(u => ids.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.UserName);
         var titles = await db.Projects.Where(p => targets.Contains(p.Id))
@@ -130,10 +130,14 @@ public sealed class AdminService(CurrentAccountService current, IServiceScopeFac
             .ToDictionaryAsync(f => f.Id, f => f.Text);
         string Target(Guid id) => names.GetValueOrDefault(id) is string login ? "@" + login
             : titles.GetValueOrDefault(id) ?? comments.GetValueOrDefault(id) ?? id.ToString();
-        var latest = recent.DistinctBy(e => e.TargetId).Select(e => e.Id).ToHashSet();
+        var latest = recent.Where(e => Enum.TryParse<AdminAction>(e.Action, out _))
+            .DistinctBy(e => e.TargetId).Select(e => e.Id).ToHashSet();
         return entries.Select(e => new AuditRow(e, e.ActorId is Guid actor
-            ? names.GetValueOrDefault(actor) ?? actor.ToString() : "Консоль сервера",
-            Target(e.TargetId), latest.Contains(e.Id) ? Inverse(e.Action) : null)).ToList();
+            ? names.GetValueOrDefault(actor) ?? "Удалённый аккаунт"
+            : e.Action == nameof(AdminAction.GrantAdmin) ? "Консоль сервера" : "Система",
+            e.ProjectId.HasValue || e.Detail == null || names.ContainsKey(e.TargetId)
+                ? Target(e.ProjectId ?? e.TargetId) : "",
+            latest.Contains(e.Id) ? Inverse(e.Action) : null)).ToList();
     }
 
     private static AdminAction? Inverse(string action) => action switch
@@ -151,7 +155,8 @@ public sealed class AdminService(CurrentAccountService current, IServiceScopeFac
 
     private static async Task CheckUndoAsync(DbSet<AdminEvent> events, Guid target, Guid expected, AdminAction action)
     {
-        var last = await events.Where(e => e.TargetId == target)
+        var actions = Enum.GetNames<AdminAction>();
+        var last = await events.Where(e => e.TargetId == target && actions.Contains(e.Action))
             .OrderByDescending(e => e.CreatedAt).ThenBy(e => e.Id).FirstOrDefaultAsync();
         if (last == null || last.Id != expected || Inverse(last.Action) != action)
             throw new ContentChangedException();

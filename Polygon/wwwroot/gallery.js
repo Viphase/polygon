@@ -50,9 +50,24 @@
         if (distance < -5) showNavigation();
     }, { passive: true });
 
+    // The list is rendered after its query completes, too late for native scroll restoration.
+    const adminScroll = new Map();
+    customElements.define("admin-list", class extends HTMLElement {
+        connectedCallback() {
+            const position = adminScroll.get(location.href);
+            if (position == null) return;
+            adminScroll.delete(location.href);
+            requestAnimationFrame(() => { if (this.isConnected) window.scrollTo(0, position); });
+        }
+    });
+
     let previousGallery = null;
     document.addEventListener("click", event => {
         if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;
+        if (event.target.closest("admin-list article a, admin-list article button")) {
+            adminScroll.clear();
+            adminScroll.set(location.href, scrollY);
+        }
         const card = event.target.closest(".work-link, .comments");
         if (card) previousGallery = { project: card.pathname, gallery: location.href, scroll: scrollY };
         if (event.target.closest("[data-gallery-back]") && previousGallery?.project === location.pathname) {

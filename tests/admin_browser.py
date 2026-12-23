@@ -80,7 +80,7 @@ def check_browser():
 
         def click(name):
             button(name).click()
-            if name not in ("Пользователи", "Найти", "Комментарии", "Проекты", "Журнал действий", "Изменить проект"):
+            if name not in ("Пользователи", "Найти", "Комментарии", "Проекты", "Журнал действий", "Изменить проект", "Сохранить изменения"):
                 dialog = admin.get_by_role("dialog")
                 expect(dialog).to_be_visible()
                 fits()
@@ -149,10 +149,24 @@ def check_browser():
         click("Комментарии")
         click("Восстановить комментарий")
         click("Проекты")
+        for selector in (".identity h2 a", '.identity a[href^="/profiles/"]'):
+            link = admin.locator(selector).first
+            admin.mouse.move(1, 1)
+            before = link.evaluate("el => getComputedStyle(el).color")
+            link.hover()
+            expect(link).to_have_css("text-decoration-line", "none")
+            expect(link).not_to_have_css("color", before)
+        click("Изменить проект")
+        expect(admin.locator(".moderation form")).to_be_visible()
+        expect(button("Изменить проект")).to_have_count(0)
+        admin.go_back()
+        expect(button("Проекты")).to_have_attribute("aria-pressed", "true")
+        expect(admin.locator(".moderation form")).to_have_count(0)
         click("Изменить проект")
         admin.fill(".moderation label input >> nth=0", "Обновлённая работа")
         click("Сохранить изменения")
         expect(admin.locator(".identity h2")).to_have_text("Обновлённая работа")
+        expect(admin.locator("dialog[open]")).to_have_count(0)
         stale = admin.context.new_page()
         stale.goto("/admin")
         stale.wait_for_timeout(550)
@@ -181,8 +195,8 @@ def check_browser():
         expect(student.get_by_text("Комментарий для проверки", exact=True)).to_be_visible()
         assert student.request.get("/projects/" + project + "/cover").status == 200
         click("Журнал действий")
-        expect(admin.get_by_text("Удалить аккаунт", exact=True).first).to_be_visible()
-        expect(admin.get_by_text("Восстановить проект", exact=True)).to_be_visible()
+        expect(admin.get_by_text("Аккаунт удалён", exact=True).first).to_be_visible()
+        expect(admin.get_by_text("Проект восстановлен", exact=True)).to_be_visible()
         fits()
         click("Комментарии")
         expect(button("Удалить комментарий навсегда")).to_have_count(0)
@@ -214,7 +228,7 @@ def check_browser():
         assert sql("main", "select delta from point_events where task_id is null and event_type='ArchivedTaskReward'") == b"5"
         assert sql("main", f"select count(*) from profiles where id='{profile}'") == b"1"
         click("Журнал действий")
-        for label in ["Удалить проект навсегда", "Удалить комментарий навсегда"]:
+        for label in ["Проект удалён навсегда", "Комментарий удалён навсегда"]:
             expect(admin.get_by_text(label, exact=True)).to_be_visible()
         print("PASS permanent deletion, cancellation, dependencies, rewards and audit")
         click("Пользователи")
@@ -227,7 +241,7 @@ def check_browser():
         click("Удалить аккаунт навсегда")
         expect(admin.get_by_text("Записей нет.")).to_be_visible()
         click("Журнал действий")
-        expect(admin.get_by_text("Удалить аккаунт навсегда", exact=True)).to_be_visible()
+        expect(admin.get_by_text("Аккаунт удалён навсегда", exact=True)).to_be_visible()
         login(session(), "purgetest", False)
         assert sql("main", "select count(*) from profiles where display_name like '%purgetest'") == b"0"
         print("PASS account purge confirmation, cancellation, audit and denied login")
@@ -382,6 +396,10 @@ def check_profiles(admin, student):
     visit(admin, "/mine")
     fits(admin)
     card = admin.locator(".row-work").filter(has_text="Shared studio")
+    card.locator("h2").hover()
+    expect(card.locator("h2")).to_have_css("text-decoration-line", "none")
+    card.locator(".author").hover()
+    expect(card.locator(".author")).to_have_css("text-decoration-line", "none")
     expect(card.locator(".edit-project")).to_be_visible()
     card.locator(".author img").click()
     admin.locator(".row-work").filter(has_text="Shared studio").locator(".edit-project").click()

@@ -52,7 +52,7 @@ h1, h2, h3 { font-weight: 800; line-height: 1.18; letter-spacing: -.035em; overf
 h1 { font-size: clamp(32px, 3.1vw, 48px); }
 h2 { font-size: 23px; }
 h1:focus { outline: none; }
-a { color: var(--accent); text-decoration: none; }
+a { color: var(--ink); text-decoration: none; }
 button { color: inherit; background: transparent; padding: 0; border: 0; }
 button:disabled { opacity: .58; cursor: default; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
@@ -149,14 +149,16 @@ label :is(input:not([type=checkbox]), textarea, select), .account-input-wrap { m
 }
 .counted { display:flex; align-items:baseline; gap:.45em; }
 .counted > span { font-size:.9em; color:var(--muted); font-weight:650; font-variant-numeric:tabular-nums; }
-:is(main, .flyout) a:not(.action,.secondary,.support,.icon-btn,.comments,.work-link,.success-home-link):is(:hover,:focus-visible),
-.author:is(:hover,:focus-visible) > span:last-child,
-.work-link:is(:hover,:focus-visible) h2 {
-    text-decoration-line:underline;
-    text-decoration-color:color-mix(in srgb,currentColor 62%,transparent);
-    text-decoration-thickness:1px;
-    text-underline-offset:.2em;
+/* Shared text links. Button fills and the keyboard focus ring are independent. */
+:is(main, .flyout) a:not(.action,.secondary,.support,.icon-btn,.comments,.work-link,.success-home-link) {
+    color:var(--ink);
+    font-weight:700;
 }
+:is(main, .flyout) a:not(.action,.secondary,.support,.icon-btn,.comments,.work-link,.success-home-link):is(:hover,:focus-visible),
+main :is(summary,.edit-link,.watch,.person):is(:hover,:focus-visible) {
+    color:var(--accent);
+}
+a:is(:hover,:focus-visible,:active), button, summary { text-decoration:none; }
 /* Project tasks */
 :is(.task-meta,.task-fields) .InProgress { --tone:var(--accent); }
 :is(.task-meta,.task-fields) .Submitted { --tone:var(--task-review); }

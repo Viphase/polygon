@@ -36,6 +36,7 @@ services.AddIdentityCore<ApplicationUser>(o => o.SignIn.RequireConfirmedAccount 
 services.AddScoped<IUserConfirmation<ApplicationUser>, AccountAccess>();
 services.AddScoped<CurrentAccountService>();
 services.AddScoped<AdminService>();
+services.AddSingleton<ExperienceChanges>();
 services.AddScoped<RewardService>();
 services.AddScoped<TeamService>();
 services.AddScoped<ProjectCreationService>();

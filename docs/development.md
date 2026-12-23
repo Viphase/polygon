@@ -18,7 +18,7 @@ dotnet run --launch-profile https
 
 Если сертификат разработки ещё не настроен, выполните `dotnet dev-certs https --trust`. Для входа используйте HTTPS, поскольку cookie авторизации требует защищённого соединения.
 
-Для уровней и вертексов основной контекст должен быть обновлён до `20261222212837_TaskRewardSubmission`. См. [правила и проверки начислений](rewards.md).
+Для журнала действий обновите основной контекст до `20261223115216_ActivityJournal`. В локальной среде выполните `dotnet ef database update --context AppDbContext --project Polygon`. Схема Identity не менялась. См. [правила и проверки начислений](rewards.md).
 
 ## Проверка
 

@@ -17,11 +17,11 @@
             @Button(DeleteAccount)
         }
     }
-    else if (Account is null)
+    else if (!Editing)
     {
         @if (!Comment)
         {
-            <button type="button" disabled="@busy" @onclick="EditAsync">Изменить проект</button>
+            <button type="button" disabled="@busy" @onclick="OpenEditor">Изменить проект</button>
         }
         @Button(Comment ? Hidden ? RestoreComment : HideComment : Hidden ? RestoreProject : HideProject)
         @if (Hidden)
@@ -29,6 +29,7 @@
             @Button(Comment ? PurgeComment : PurgeProject)
         }
     }
+    @if (Editing && model is null && busy) { <p role="status">Загрузка…</p> }
     @if (model is not null)
     {
         <EditForm Model="model" OnValidSubmit="SaveAsync">
@@ -49,7 +50,7 @@
             <label>Ссылка HTTPS<InputText @bind-Value="model.Website" maxlength="2048" /></label>
             <ValidationSummary />
             <button type="submit" disabled="@busy">Сохранить изменения</button>
-            <button type="button" disabled="@busy" @onclick="() => model = null">Отмена</button>
+            <button type="button" disabled="@busy" @onclick="CloseEditor">Отмена</button>
         </EditForm>
     }
     @if (pending is AdminAction action)
@@ -103,6 +104,9 @@
     [Parameter] public bool Comment { get; set; }
     [Parameter] public bool Hidden { get; set; }
     [Parameter] public AccountRow? Account { get; set; }
+    [Parameter] public bool Editing { get; set; }
+    [Parameter] public EventCallback OpenEditor { get; set; }
+    [Parameter] public EventCallback CloseEditor { get; set; }
     [Parameter] public EventCallback Changed { get; set; }
     private AccountRow? user;
     private CreateProjectInput? model;
@@ -127,8 +131,15 @@
         class="@(action is PurgeAccount or PurgeComment or PurgeProject or HideComment or HideProject or Block or DeleteAccount ? "danger" : "")"
         @onclick="() => Request(action)">@Caption(action)</button>;
 
-    private Task EditAsync() => RunAsync(async () => model = await Service.ReadProjectAsync(Id));
-    private void SaveAsync() => Request(EditProject);
+    protected override Task OnInitializedAsync() => Editing
+        ? RunAsync(async () => model = await Service.ReadProjectAsync(Id))
+        : Task.CompletedTask;
+
+    private Task SaveAsync() => RunAsync(async () =>
+    {
+        await Service.EditProjectAsync(Id, model!);
+        await CloseEditor.InvokeAsync();
+    });
     private AdminAction? pending;
     private string answer = "";
     private bool Permanent => pending is PurgeAccount or PurgeProject or PurgeComment;
@@ -152,9 +163,7 @@
         if (pending is not AdminAction action || !CanConfirm) return;
         Cancel();
         if (user is not null) await Service.ChangeAccountAsync(Id, action);
-        else if (action == EditProject) await Service.EditProjectAsync(Id, model!);
         else await Service.ChangeContentAsync(Id, action);
-        model = null;
         await Changed.InvokeAsync();
     });
 

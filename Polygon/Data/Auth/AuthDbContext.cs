@@ -12,5 +12,11 @@ public class AuthDbContext(
         IdentityRole<Guid>,
         Guid>(options)
 {
+    protected override void OnModelCreating(ModelBuilder builder)
+    {
+        base.OnModelCreating(builder);
+        builder.Entity<AdminEvent>().Ignore(e => e.ProjectId).Ignore(e => e.Detail);
+    }
+
     public DbSet<AdminEvent> AccountEvents => Set<AdminEvent>();
 }

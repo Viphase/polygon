@@ -2,21 +2,23 @@
 @page "/statistics"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = "ModerateContent", Roles = Polygon.Data.Auth.AuthRoleSeeder.AdministratorRole)]
 @inject AdminService Service
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
 @inject ILogger<Admin> Logger
 
 <PageTitle>Панель администратора | Polygon</PageTitle>
 <section class="admin">
     <h1>Панель администратора</h1>
     <nav aria-label="Управление платформой">
-        @foreach (var tab in sections)
+        @foreach (var tab in Tabs.Values)
         {
             <button disabled="@busy" aria-pressed="@(section == tab ? "true" : "false")"
-                    @onclick="() => OpenAsync(tab)">@tab</button>
+                    @onclick="() => SelectTab(tab)">@tab</button>
         }
     </nav>
     @if (section == Users)
     {
-        <form @onsubmit="SearchAsync" @onsubmit:preventDefault>
+        <form @onsubmit="Search" @onsubmit:preventDefault>
             <input type="search" aria-label="Имя или логин" placeholder="Имя или логин" maxlength="100" @bind="search" @bind:event="oninput" />
             <button class="action" disabled="@busy">Найти</button>
         </form>
@@ -45,6 +47,13 @@
         <p role="alert">Не удалось загрузить данные.</p>
         <button class="secondary" @onclick="LoadAsync">Повторить</button>
     }
+    else if (section == Projects && editing is Guid projectId)
+    {
+        <button class="back" @onclick="CloseEditor">← К списку проектов</button>
+        <section class="panel">
+            <AdminControls @key="projectId" Id="projectId" Editing CloseEditor="CloseEditor" />
+        </section>
+    }
     else if (section == Review)
     {
         <PublicationQueue Moderate />
@@ -64,72 +73,79 @@
     }
     else
     {
-        @if (section == Users)
-        {
-            @foreach (var u in users.Take(limit))
+        <admin-list>
+            @if (section == Users)
             {
-                <article @key="u.Id">
-                    <div class="identity">
-                        <h2><a href="/profiles/@u.Id">@u.Name</a></h2>
-                        <small>@@@u.Login</small>
-                        @if (u.Admin) { <small>Администратор</small> }
-                        @if (u.Deleted || u.Blocked) { <small>@(u.Deleted ? "Удалён" : "Заблокирован")</small> }
-                    </div>
-                    <button class="secondary" disabled="@busy" @onclick="() => ShowBalance(u.Id)">Баланс и операции</button>
-                    <AdminControls Id="u.Id" Account="u" Changed="LoadAsync" />
-                </article>
+                @foreach (var u in users.Take(limit))
+                {
+                    <article @key="u.Id">
+                        <div class="identity">
+                            <h2><a href="/profiles/@u.Id">@u.Name</a></h2>
+                            <small>@@@u.Login</small>
+                            @if (u.Admin) { <small>Администратор</small> }
+                            @if (u.Deleted || u.Blocked) { <small>@(u.Deleted ? "Удалён" : "Заблокирован")</small> }
+                        </div>
+                        <button class="secondary" disabled="@busy" @onclick="() => Open(Economy, user: u.Id)">Баланс и операции</button>
+                        <AdminControls Id="u.Id" Account="u" Changed="LoadAsync" />
+                    </article>
+                }
             }
-        }
-        else if (section == History)
-        {
-            @foreach (var row in history.Take(limit))
+            else if (section == History)
             {
-                var entry = row.Entry;
-                <article>
-                    <div class="identity">
-                        <h2>@(Enum.TryParse<AdminAction>(entry.Action, out var action) ? AdminControls.Caption(action) : entry.Action)</h2>
-                        <span title="ID @entry.TargetId">@row.Target</span>
-                        <small>Инициатор @row.Actor</small>
-                        <small>@entry.CreatedAt.ToString("dd.MM.yyyy HH:mm:ss") UTC</small>
-                    </div>
-                    @if (row.Undo is AdminAction inverse)
-                    {
-                        <button class="secondary undo" disabled="@busy" @onclick="() => undo = row" title="@AdminControls.Caption(inverse)">Отменить действие</button>
-                    }
-                </article>
+                @foreach (var row in history.Take(limit))
+                {
+                    var entry = row.Entry;
+                    <article class="event" @key="entry.Id">
+                        <div class="event-body">
+                            <h2>@ActivityJournal.Caption(entry.Action)</h2>
+                            @if (row.Target.Length > 0) { <span>@row.Target</span> }
+                            @if (entry.Detail != null) { <span>@entry.Detail</span> }
+                        </div>
+                        <div class="event-meta">
+                            <small>@row.Actor</small>
+                            <small>@entry.CreatedAt.ToString("dd.MM.yyyy HH:mm:ss") UTC</small>
+                            <small title="ID @entry.TargetId">ID @entry.TargetId.ToString("N")[..8]</small>
+                        </div>
+                        @if (row.Undo is AdminAction inverse)
+                        {
+                            <button class="secondary undo" disabled="@busy" @onclick="() => undo = row" title="@AdminControls.Caption(inverse)">Отменить действие</button>
+                        }
+                    </article>
+                }
             }
-        }
-        else
-        {
-            @foreach (var item in content.Take(limit))
+            else
             {
-                <article @key="item.Id">
-                    <div class="identity">
-                        <h2>
-                            @if (item.ParentHidden || section == Projects && item.Hidden)
-                            {
-                                @item.Title
-                            }
-                            else
-                            {
-                                <a href="/projects/@item.ProjectId">@item.Title</a>
-                            }
-                        </h2>
-                        <a href="/profiles/@item.AuthorId">@item.Author</a>
-                        @if (item.Login != null) { <small>@@@item.Login</small> }
-                        @if (item.Hidden) { <small>Скрыто</small> }
-                        @if (section == Comments) { <p>@item.Body</p> }
-                    </div>
-                    @if (item.ParentHidden) { <small>Проект скрыт</small> }
-                    <AdminControls Id="item.Id" Label="@item.Title" Comment="@(section == Comments)" Hidden="item.Hidden" Changed="LoadAsync" />
-                </article>
+                @foreach (var item in content.Take(limit))
+                {
+                    <article @key="item.Id">
+                        <div class="identity">
+                            <h2>
+                                @if (item.ParentHidden || section == Projects && item.Hidden)
+                                {
+                                    @item.Title
+                                }
+                                else
+                                {
+                                    <a href="/projects/@item.ProjectId">@item.Title</a>
+                                }
+                            </h2>
+                            <a href="/profiles/@item.AuthorId">@item.Author</a>
+                            @if (item.Login != null) { <small>@@@item.Login</small> }
+                            @if (item.Hidden) { <small>Скрыто</small> }
+                            @if (section == Comments) { <p>@item.Body</p> }
+                        </div>
+                        @if (item.ParentHidden) { <small>Проект скрыт</small> }
+                        <AdminControls Id="item.Id" Label="@item.Title" Comment="@(section == Comments)" Hidden="item.Hidden"
+                                       OpenEditor="() => Open(Projects, edit: item.Id, page: pageNumber)" Changed="LoadAsync" />
+                    </article>
+                }
             }
-        }
-        @if (count == 0) { <p>Записей нет.</p> }
-        @if (count > limit)
-        {
-            <footer><button class="secondary" disabled="@busy" @onclick="MoreAsync">Показать ещё</button></footer>
-        }
+            @if (count == 0) { <p>Записей нет.</p> }
+            @if (count > limit)
+            {
+                <footer><button class="secondary" disabled="@busy" @onclick="More">Показать ещё</button></footer>
+            }
+        </admin-list>
     }
 </section>
 
@@ -164,13 +180,18 @@
         await LoadAsync();
     }
 
-    private Guid? selectedUser;
-    private Task ShowBalance(Guid id)
+    private static readonly Dictionary<string, string> Tabs = new()
     {
-        selectedUser = id;
-        return OpenAsync(Economy);
-    }
-    private readonly string[] sections = [Overview, Users, Projects, Comments, History, Review, Economy];
+        ["overview"] = Overview, ["users"] = Users, ["projects"] = Projects,
+        ["comments"] = Comments, ["history"] = History, ["review"] = Review, ["economy"] = Economy
+    };
+    [SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
+    [SupplyParameterFromQuery(Name = "edit")] public string? Edit { get; set; }
+    [SupplyParameterFromQuery(Name = "user")] public string? UserId { get; set; }
+    [SupplyParameterFromQuery(Name = "q")] public string? Query { get; set; }
+    [SupplyParameterFromQuery(Name = "page")] public string? Page { get; set; }
+    private Guid? selectedUser, editing;
+    private int pageNumber, request;
     private string section = Overview, search = "", filter = "";
     private int limit = AdminService.PageSize, count;
     private bool busy, failed, appending;
@@ -179,53 +200,92 @@
     private List<ContentRow> content = [];
     private List<AuditRow> history = [];
 
-    protected override Task OnInitializedAsync() => LoadAsync();
-
-    private Task OpenAsync(string tab)
+    protected override Task OnParametersSetAsync()
     {
-        if (tab != Economy) selectedUser = null;
+        var next = Tabs.GetValueOrDefault(Tab ?? "", Overview);
+        var page = int.TryParse(Page, out var number) ? Math.Clamp(number, 1, 1000) : 1;
+        appending = next == section && page > pageNumber && pageNumber > 0 && !editing.HasValue;
+        section = next;
+        editing = section == Projects && Guid.TryParse(Edit, out var edit) ? edit : null;
+        selectedUser = section == Economy && Guid.TryParse(UserId, out var user) ? user : null;
+        search = filter = section == Users && Query is { Length: <= 100 } ? Query : "";
+        pageNumber = page;
+        limit = page * AdminService.PageSize;
+        undo = null;
         notice = null;
-        section = tab;
-        limit = AdminService.PageSize;
         return LoadAsync();
     }
 
-    private Task SearchAsync()
+    private void Open(string tab, Guid? edit = null, Guid? user = null, string? query = null, int page = 1, bool replace = false)
     {
-        filter = search;
-        return OpenAsync(Users);
+        var url = Navigation.GetUriWithQueryParameters(new Dictionary<string, object?>
+        {
+            ["tab"] = Tabs.First(pair => pair.Value == tab).Key,
+            ["edit"] = edit, ["user"] = user, ["q"] = string.IsNullOrEmpty(query) ? null : query,
+            ["page"] = page > 1 ? page : null
+        });
+        Navigation.NavigateTo(url, new NavigationOptions
+        {
+            ReplaceHistoryEntry = replace,
+            HistoryEntryState = edit.HasValue ? "admin-project-list" : null
+        });
     }
 
-    private async Task MoreAsync()
+    private async Task CloseEditor()
     {
-        if (busy) return;
-        appending = true;
-        limit += AdminService.PageSize;
-        try { await LoadAsync(); }
-        finally { appending = false; }
+        if (Navigation.HistoryEntryState == "admin-project-list")
+            await JS.InvokeVoidAsync("history.back");
+        else
+            Open(Projects, page: pageNumber, replace: true);
     }
+
+    private async Task SelectTab(string tab)
+    {
+        if (editing.HasValue && tab == Projects) await CloseEditor();
+        else if (tab != section || selectedUser.HasValue) Open(tab);
+    }
+
+    private void Search() => Open(Users, query: search.Trim());
+    private void More() => Open(section, query: filter, page: pageNumber + 1, replace: true);
 
     private async Task LoadAsync()
     {
+        var current = ++request;
         busy = true;
         failed = false;
         try
         {
             switch (section)
             {
+                case Projects when editing.HasValue:
                 case Review:
                 case Economy: await Service.RequireAdminAsync(); break;
-                case Overview: summary = await Service.SummaryAsync(); break;
-                case Users: users = await Service.AccountsAsync(filter, 0, limit: limit); count = users.Count; break;
-                case History: history = await Service.HistoryAsync(0, limit); count = history.Count; break;
-                default: content = await Service.ContentAsync(section == Comments, 0, limit); count = content.Count; break;
+                case Overview:
+                    var result = await Service.SummaryAsync();
+                    if (current == request) summary = result;
+                    break;
+                case Users:
+                    var accounts = await Service.AccountsAsync(filter, 0, limit: limit);
+                    if (current == request) { users = accounts; count = users.Count; }
+                    break;
+                case History:
+                    var events = await Service.HistoryAsync(0, limit);
+                    if (current == request) { history = events; count = history.Count; }
+                    break;
+                default:
+                    var rows = await Service.ContentAsync(section == Comments, 0, limit);
+                    if (current == request) { content = rows; count = content.Count; }
+                    break;
             }
         }
         catch (Exception ex)
         {
             Logger.LogWarning("Admin section unavailable ({ErrorType})", ex.GetType().Name);
-            failed = true;
+            if (current == request) failed = true;
         }
-        finally { busy = false; }
+        finally
+        {
+            if (current == request) busy = appending = false;
+        }
     }
 }
