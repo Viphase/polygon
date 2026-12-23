@@ -6,7 +6,7 @@
         <label class="task-name">Название задачи
             <input placeholder="Например, собрать прототип" required maxlength="200" @bind="Draft.Title" />
         </label>
-        <label>Дедлайн (МСК)
+        <label>Дедлайн (МСК, без переноса)
             <input type="date" required min="@DateTime.UtcNow.AddHours(3).ToString("yyyy-MM-dd")" @bind="Draft.Deadline" />
         </label>
     }

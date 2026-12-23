@@ -1,6 +1,6 @@
-<div class="progress-box @(Expanded ? "expanded" : null)">
+<div class="progress-box">
     <div class="rank-line">
-        <strong>@rank.Name · Уровень @rank.Level</strong>
+        <strong>Уровень @rank.Level</strong>
         @if (Vertices.HasValue)
         {
             <b><img src="/images/vertex.svg" alt="Вертексы" /> @Vertices</b>
@@ -11,7 +11,7 @@
         <div class="rank-line">
             @if (rank.Required > 0)
             {
-                <span>@rank.Percent% · До @(Expanded ? "уровня" : "ур.") @(rank.Level + 1) ещё @(rank.Required - rank.Earned) XP</span>
+                <span>До уровня @(rank.Level + 1) ещё @(rank.Required - rank.Earned) XP</span>
                 <b>@rank.Earned / @rank.Required XP</b>
             }
             else
@@ -25,7 +25,6 @@
     }
 </div>
 @code {
-    [Parameter] public bool Expanded { get; set; }
     [Parameter] public long Experience { get; set; }
     [Parameter] public long? Vertices { get; set; }
     private Rank rank;

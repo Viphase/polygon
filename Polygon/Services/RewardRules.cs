@@ -41,6 +41,6 @@ public static class RewardRules
         RewardKind.Feedback => "Полезный отзыв", RewardKind.Bug => "Найденная ошибка",
         RewardKind.Testing => "Тестирование", RewardKind.Adjustment => "Корректировка",
         RewardKind.Reversal => "Отмена", RewardKind.Freeze => "Заморозка расходов",
-        RewardKind.Unfreeze => "Разморозка расходов", _ => $"Поддержка · {Threshold(kind)}"
+        RewardKind.Unfreeze => "Разморозка расходов", _ => $"Поддержка от {Threshold(kind)} участников"
     };
 }

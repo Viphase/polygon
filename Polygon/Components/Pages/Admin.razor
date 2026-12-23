@@ -1,9 +1,10 @@
 @page "/admin"
+@page "/statistics"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = "ModerateContent", Roles = Polygon.Data.Auth.AuthRoleSeeder.AdministratorRole)]
 @inject AdminService Service
 @inject ILogger<Admin> Logger
 
-<PageTitle>Панель администратора — Polygon</PageTitle>
+<PageTitle>Панель администратора | Polygon</PageTitle>
 <section class="admin">
     <h1>Панель администратора</h1>
     <nav aria-label="Управление платформой">
@@ -12,7 +13,6 @@
             <button disabled="@busy" aria-pressed="@(section == tab ? "true" : "false")"
                     @onclick="() => OpenAsync(tab)">@tab</button>
         }
-        <a class="secondary" href="/statistics">Статистика</a>
     </nav>
     @if (section == Users)
     {
@@ -21,7 +21,22 @@
             <button class="action" disabled="@busy">Найти</button>
         </form>
     }
-    @if (busy)
+    @if (notice != null) { <p role="status">@notice</p> }
+    @if (undo?.Undo is AdminAction inverseAction)
+    {
+        <admin-confirmation>
+            <dialog aria-labelledby="undo-title">
+                <h2 id="undo-title">@AdminControls.Caption(inverseAction)?</h2>
+                <p>@undo.Target</p>
+                <small>ID @undo.Entry.TargetId</small>
+                <div class="buttons">
+                    <button class="secondary" data-cancel autofocus @onclick="() => undo = null">Отмена</button>
+                    <button class="action" disabled="@busy" @onclick="UndoAsync">Подтвердить</button>
+                </div>
+            </dialog>
+        </admin-confirmation>
+    }
+    @if (busy && !appending)
     {
         <p role="status">Загрузка…</p>
     }
@@ -40,68 +55,80 @@
     }
     else if (section == Overview && summary is not null)
     {
-        <div class="metrics">
-            <article><h2>Пользователи</h2><strong>@summary.Users</strong>Заблокировано · @summary.Blocked<br />Удалено · @summary.Deleted</article>
-            <article><h2>Проекты</h2><strong>@summary.Projects</strong>Скрыто · @summary.HiddenProjects</article>
-            <article><h2>Комментарии</h2><strong>@summary.Comments</strong>Скрыто вручную · @summary.HiddenComments</article>
-        </div>
-        <a class="action" href="/statistics">Статистика проектов →</a>
+        <dl class="overview">
+            <dt>Пользователи</dt><dd>@summary.Users</dd><dd>Заблокировано @summary.Blocked, удалено @summary.Deleted</dd>
+            <dt>Проекты</dt><dd>@summary.Projects</dd><dd>Скрыто @summary.HiddenProjects</dd>
+            <dt>Комментарии</dt><dd>@summary.Comments</dd><dd>Скрыто вручную @summary.HiddenComments</dd>
+        </dl>
+        <Statistics />
     }
     else
     {
         @if (section == Users)
         {
-            @foreach (var u in users.Take(AdminService.PageSize))
+            @foreach (var u in users.Take(limit))
             {
                 <article @key="u.Id">
-                    <h2><a href="/profiles/@u.Id">@u.Name</a></h2>
-                    <span>@@@u.Login @(u.Admin ? "· Администратор" : "")</span>
-                    <button class="secondary" @onclick="() => ShowBalance(u.Id)">Баланс и операции</button>
+                    <div class="identity">
+                        <h2><a href="/profiles/@u.Id">@u.Name</a></h2>
+                        <small>@@@u.Login</small>
+                        @if (u.Admin) { <small>Администратор</small> }
+                        @if (u.Deleted || u.Blocked) { <small>@(u.Deleted ? "Удалён" : "Заблокирован")</small> }
+                    </div>
+                    <button class="secondary" disabled="@busy" @onclick="() => ShowBalance(u.Id)">Баланс и операции</button>
                     <AdminControls Id="u.Id" Account="u" Changed="LoadAsync" />
                 </article>
             }
         }
         else if (section == History)
         {
-            @foreach (var row in history.Take(AdminService.PageSize))
+            @foreach (var row in history.Take(limit))
             {
                 var entry = row.Entry;
                 <article>
-                    <small>@entry.CreatedAt.ToString("dd.MM.yyyy HH:mm:ss") UTC · @row.Actor</small>
-                    <h2>@(Enum.TryParse<AdminAction>(entry.Action, out var action) ? AdminControls.Caption(action) : entry.Action)</h2>
-                    <span>Объект · @entry.TargetId</span>
+                    <div class="identity">
+                        <h2>@(Enum.TryParse<AdminAction>(entry.Action, out var action) ? AdminControls.Caption(action) : entry.Action)</h2>
+                        <span title="ID @entry.TargetId">@row.Target</span>
+                        <small>Инициатор @row.Actor</small>
+                        <small>@entry.CreatedAt.ToString("dd.MM.yyyy HH:mm:ss") UTC</small>
+                    </div>
+                    @if (row.Undo is AdminAction inverse)
+                    {
+                        <button class="secondary undo" disabled="@busy" @onclick="() => undo = row" title="@AdminControls.Caption(inverse)">Отменить действие</button>
+                    }
                 </article>
             }
         }
         else
         {
-            @foreach (var item in content.Take(AdminService.PageSize))
+            @foreach (var item in content.Take(limit))
             {
                 <article @key="item.Id">
-                    <h2>
-                        @if (item.ParentHidden || section == Projects && item.Hidden)
-                        {
-                            @item.Title
-                        }
-                        else
-                        {
-                            <a href="/projects/@item.ProjectId">@item.Title</a>
-                        }
-                    </h2>
-                    <p>@item.Body</p>
+                    <div class="identity">
+                        <h2>
+                            @if (item.ParentHidden || section == Projects && item.Hidden)
+                            {
+                                @item.Title
+                            }
+                            else
+                            {
+                                <a href="/projects/@item.ProjectId">@item.Title</a>
+                            }
+                        </h2>
+                        <a href="/profiles/@item.AuthorId">@item.Author</a>
+                        @if (item.Login != null) { <small>@@@item.Login</small> }
+                        @if (item.Hidden) { <small>Скрыто</small> }
+                        @if (section == Comments) { <p>@item.Body</p> }
+                    </div>
                     @if (item.ParentHidden) { <small>Проект скрыт</small> }
                     <AdminControls Id="item.Id" Label="@item.Title" Comment="@(section == Comments)" Hidden="item.Hidden" Changed="LoadAsync" />
                 </article>
             }
         }
         @if (count == 0) { <p>Записей нет.</p> }
-        @if (pageIndex > 0 || count > AdminService.PageSize)
+        @if (count > limit)
         {
-            <footer>
-                <button class="secondary" disabled="@(pageIndex == 0)" @onclick="() => MoveAsync(-1)">Назад</button>
-                <span>@(pageIndex + 1)</span>
-                <button class="secondary" disabled="@(count <= AdminService.PageSize)" @onclick="() => MoveAsync(1)">Далее</button>
-            </footer>
+            <footer><button class="secondary" disabled="@busy" @onclick="MoreAsync">Показать ещё</button></footer>
         }
     }
 </section>
@@ -111,6 +138,32 @@
         Comments = "Комментарии", History = "Журнал действий";
     private const string Review = "На публикацию";
     private const string Economy = "Экономика";
+    private AuditRow? undo;
+    private string? notice;
+    private async Task UndoAsync()
+    {
+        if (busy || undo?.Undo is not AdminAction inverse) return;
+        var entry = undo.Entry;
+        undo = null;
+        busy = true;
+        try
+        {
+            if (inverse is AdminAction.Block or AdminAction.Unblock or AdminAction.RestoreAccount or AdminAction.DeleteAccount)
+                await Service.ChangeAccountAsync(entry.TargetId, inverse, entry.Id);
+            else
+                await Service.ChangeContentAsync(entry.TargetId, inverse, entry.Id);
+            notice = "Действие отменено. В журнал добавлена новая запись.";
+        }
+        catch (ContentChangedException) { notice = "Запись уже изменилась. Проверьте журнал."; }
+        catch (UnauthorizedAccessException) { notice = "Действие запрещено."; }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Undo failed for {Event}", entry.Id);
+            notice = "Не удалось отменить действие. Проверьте журнал.";
+        }
+        await LoadAsync();
+    }
+
     private Guid? selectedUser;
     private Task ShowBalance(Guid id)
     {
@@ -119,8 +172,8 @@
     }
     private readonly string[] sections = [Overview, Users, Projects, Comments, History, Review, Economy];
     private string section = Overview, search = "", filter = "";
-    private int pageIndex, count;
-    private bool busy, failed;
+    private int limit = AdminService.PageSize, count;
+    private bool busy, failed, appending;
     private AdminSummary? summary;
     private List<AccountRow> users = [];
     private List<ContentRow> content = [];
@@ -131,8 +184,9 @@
     private Task OpenAsync(string tab)
     {
         if (tab != Economy) selectedUser = null;
+        notice = null;
         section = tab;
-        pageIndex = 0;
+        limit = AdminService.PageSize;
         return LoadAsync();
     }
 
@@ -142,10 +196,13 @@
         return OpenAsync(Users);
     }
 
-    private Task MoveAsync(int delta)
+    private async Task MoreAsync()
     {
-        pageIndex += delta;
-        return LoadAsync();
+        if (busy) return;
+        appending = true;
+        limit += AdminService.PageSize;
+        try { await LoadAsync(); }
+        finally { appending = false; }
     }
 
     private async Task LoadAsync()
@@ -159,9 +216,9 @@
                 case Review:
                 case Economy: await Service.RequireAdminAsync(); break;
                 case Overview: summary = await Service.SummaryAsync(); break;
-                case Users: users = await Service.AccountsAsync(filter, pageIndex); count = users.Count; break;
-                case History: history = await Service.HistoryAsync(pageIndex); count = history.Count; break;
-                default: content = await Service.ContentAsync(section == Comments, pageIndex); count = content.Count; break;
+                case Users: users = await Service.AccountsAsync(filter, 0, limit: limit); count = users.Count; break;
+                case History: history = await Service.HistoryAsync(0, limit); count = history.Count; break;
+                default: content = await Service.ContentAsync(section == Comments, 0, limit); count = content.Count; break;
             }
         }
         catch (Exception ex)

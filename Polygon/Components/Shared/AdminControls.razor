@@ -1,29 +1,23 @@
 @using Polygon.Services.Projects
 @using static Polygon.Services.AdminAction
 @inject AdminService Service
-@inject NavigationManager Navigation
 @inject ILogger<AdminControls> Logger
 
 <div class="moderation">
     @if (user is not null)
     {
-        <span>@(user.Deleted ? "Удалён" : user.Blocked ? "Заблокирован" : "Активен")</span>
-        @if (user.Self)
-        {
-            <span>Ваш аккаунт</span>
-        }
-        else if (user.Deleted)
+        @if (!user.Self && user.Deleted)
         {
             @Button(RestoreAccount)
             @Button(PurgeAccount)
         }
-        else
+        else if (!user.Self)
         {
             @Button(user.Blocked ? Unblock : Block)
             @Button(DeleteAccount)
         }
     }
-    else if (!Profile && Account is null)
+    else if (Account is null)
     {
         @if (!Comment)
         {
@@ -108,7 +102,6 @@
     [Parameter] public string Label { get; set; } = "";
     [Parameter] public bool Comment { get; set; }
     [Parameter] public bool Hidden { get; set; }
-    [Parameter] public bool Profile { get; set; }
     [Parameter] public AccountRow? Account { get; set; }
     [Parameter] public EventCallback Changed { get; set; }
     private AccountRow? user;
@@ -116,13 +109,7 @@
     private bool busy;
     private string? error;
 
-    protected override async Task OnParametersSetAsync()
-    {
-        user = Account;
-        if (Profile) await RunAsync(LoadProfileAsync);
-    }
-
-    private async Task LoadProfileAsync() => user = (await Service.AccountsAsync("", 0, Id)).SingleOrDefault();
+    protected override void OnParametersSet() => user = Account;
 
     public static string Caption(AdminAction action) => action switch
     {
@@ -168,12 +155,6 @@
         else if (action == EditProject) await Service.EditProjectAsync(Id, model!);
         else await Service.ChangeContentAsync(Id, action);
         model = null;
-        if (Profile && action == PurgeAccount)
-        {
-            Navigation.NavigateTo("/admin");
-            return;
-        }
-        if (Profile) await LoadProfileAsync();
         await Changed.InvokeAsync();
     });
 

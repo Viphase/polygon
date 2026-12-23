@@ -1,10 +1,9 @@
-<section class="profile-shell" style="max-width:@(Compact ? "680px" : "880px")">
+<section class="profile-shell">
     <h1>@Title</h1>
     @ChildContent
 </section>
 
 @code {
-    [Parameter] public bool Compact { get; set; }
     [Parameter, EditorRequired] public string Title { get; set; } = "";
     [Parameter] public RenderFragment? ChildContent { get; set; }
 }

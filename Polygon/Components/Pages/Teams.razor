@@ -2,7 +2,7 @@
 @attribute [Microsoft.AspNetCore.Authorization.Authorize]
 @inject TeamService Service
 
-<PageTitle>Команды — Polygon</PageTitle>
+<PageTitle>Команды | Polygon</PageTitle>
 <ProfileShell Title="Команды">
     <section class="creator">
         <h2>Новая команда</h2>
@@ -29,26 +29,24 @@
             </section>
         }
     }
-    <h2>Мои команды · @teams.Count(t => t.Accepted)</h2>
+    <h2>Мои команды <small>@teams.Count(t => t.Accepted)</small></h2>
     @if (!busy && !failed && !teams.Any(t => t.Accepted))
     {
-        <p>Создайте команду или сообщите свой логин её капитану. Приглашение появится здесь.</p>
+        <p>У вас пока нет команд.</p>
     }
     <div class="boards">
         @foreach (var team in teams.Where(t => t.Accepted))
         {
             <article @key="team.Id">
                 <header>
-                    <div class="mark" aria-hidden="true">
-                        <svg viewBox="0 0 24 24"><path d="M4 7l8-4 8 4-8 4zM4 12l8 4 8-4M4 17l8 4 8-4"/></svg>
-                    </div>
-                    <div><h3>@team.Name</h3><small>Участники · @team.People.Count(p => p.Accepted)</small></div>
+                    <img width="34" height="38" src="/images/mark.svg" alt="" />
+                    <div><h3>@team.Name</h3><small>Участников @team.People.Count(p => p.Accepted)</small></div>
                 </header>
                 <ul>
                     @foreach (var person in team.People)
                     {
                         <li>
-                            <a href="/profiles/@person.Id"><RankedAvatar Id="person.Id" Experience="person.Experience" />@person.Name · @Rank.From(person.Experience).Name</a>
+                            <a href="/profiles/@person.Id"><RankedAvatar Id="person.Id" Experience="person.Experience" />@person.Name</a>
                             @if (!person.Accepted) { <small>Приглашён</small> }
                             else if (person.Id == team.OwnerId) { <small>Капитан</small> }
                             else { <small>Участник</small> }

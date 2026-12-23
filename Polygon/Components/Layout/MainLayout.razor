@@ -2,7 +2,7 @@
 
 <header class="site-header">
     <div class="frame header-inner">
-        <a href="/" class="wordmark" aria-label="Polygon — проекты">
+        <a href="/" class="wordmark" aria-label="Polygon | проекты">
             <img src="/images/mark.svg" width="36" height="40" alt="" />polygon
         </a>
         <nav class="site-nav" aria-label="Разделы">
@@ -10,6 +10,7 @@
             <NavLink href="/following">Подписки</NavLink>
             <NavLink href="/mine">Мои проекты</NavLink>
             <NavLink href="/my-tasks" aria-label="Мои задачи">Задачи</NavLink>
+            <NavLink href="/account/teams">Команды</NavLink>
         </nav>
         <div class="tools">
             <button type="button" class="icon-btn theme-toggle" aria-label="Сменить тему" title="Сменить тему">
@@ -28,7 +29,6 @@
                         <div class="flyout">
                             <a href="/profiles/@(context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value)">Мой профиль</a>
                             <a href="/account/settings">Настройки</a>
-                            <a href="/account/teams">Команды</a>
                             @if (context.User.IsInRole(Polygon.Data.Auth.AuthRoleSeeder.AdministratorRole))
                             {
                                 <a href="/admin">Панель администратора</a>

@@ -116,6 +116,28 @@ Check(await db.RewardEntries.CountAsync(e => e.ProfileId == owner.Id && e.Experi
 state.User = await sign.CreateUserPrincipalAsync(owner);
 db.ProjectMembers.Add(new ProjectMember { ProjectId = id, ProfileId = member.Id, TeamRole = "Member" });
 await db.SaveChangesAsync();
+await Denied(() => projects.SetInterestAsync(id, following: true));
+state.User = await sign.CreateUserPrincipalAsync(member);
+await Denied(() => projects.SetInterestAsync(id, following: true));
+state.User = await sign.CreateUserPrincipalAsync(helper);
+await projects.SetInterestAsync(id, following: true);
+Check((await projects.GetProjectAsync(id))!.Project.Following, "external subscription");
+await projects.SetInterestAsync(id, following: false);
+state.User = await sign.CreateUserPrincipalAsync(admin);
+var moderation = sp.GetRequiredService<AdminService>();
+await moderation.ChangeContentAsync(id, AdminAction.HideProject);
+var hidden = (await moderation.HistoryAsync(0)).First(r => r.Entry.TargetId == id);
+Check(hidden.Undo == AdminAction.RestoreProject, "undo available");
+await moderation.ChangeContentAsync(id, hidden.Undo!.Value, hidden.Entry.Id);
+await moderation.ChangeContentAsync(id, AdminAction.HideProject);
+try
+{
+    await moderation.ChangeContentAsync(id, hidden.Undo.Value, hidden.Entry.Id);
+    throw new Exception("Stale action accepted");
+}
+catch (ContentChangedException) { }
+await moderation.ChangeContentAsync(id, AdminAction.RestoreProject);
+state.User = await sign.CreateUserPrincipalAsync(owner);
 await projects.PublishAsync(id, "Первая версия", ProjectStage.Completed, null, Guid.NewGuid());
 await projects.PublishAsync(id, "Продолжаем", ProjectStage.InProgress, null, Guid.NewGuid());
 await projects.PublishAsync(id, "Вторая версия", ProjectStage.Completed, null, Guid.NewGuid());

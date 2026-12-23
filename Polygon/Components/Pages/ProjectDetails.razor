@@ -5,7 +5,7 @@
 @inject NavigationManager Navigation
 @inject ILogger<ProjectDetails> Logger
 
-<PageTitle>@(details?.Project.Title ?? "Проект") — Polygon</PageTitle>
+<PageTitle>@(details?.Project.Title ?? "Проект") | Polygon</PageTitle>
 <div class="detail">
     <a class="back" href="/projects" data-gallery-back>← К проектам</a>
     @if (error is not null)
@@ -28,11 +28,22 @@
         bool showBlog = p.CanEdit || details.Updates.Count > 0;
         <project-view class="detail-grid" @key="p.Id">
             <section class="overview">
-                <div class="stage">@ProjectStageText.Get(p.Stage) · @(p.TeamName is null ? "" : $"Команда «{p.TeamName}» · ")<a href="/profiles/@p.OwnerId">@p.OwnerName</a></div>
-                <h1>@p.Title</h1>
-                <AuthorizeView Roles="Administrator">
-                    <AdminControls Id="p.Id" Label="@p.Title" Changed="RefreshAsync" @key="p.Id" />
-                </AuthorizeView>
+                <header class="project-heading">
+                    <h1>@p.Title</h1>
+                    <span class="stage">@ProjectStageText.Get(p.Stage)</span>
+                    <div class="actions">
+                        <SupportButton Project="p" />
+                        @if (signedIn && !p.CanEdit)
+                        {
+                            <button class="@((following ?? p.Following) ? "secondary" : "action")" disabled="@busy"
+                                    @onclick="Follow">@((following ?? p.Following) ? "Отписаться" : "Подписаться")</button>
+                        }
+                        else if (!signedIn)
+                        {
+                            <a class="action" href="@AccountLinks.Login(Navigation)" data-enhance-nav="false">Подписаться</a>
+                        }
+                    </div>
+                </header>
                 @if (p.HasCover)
                 {
                     <img class="hero-cover" src="/projects/@Id/cover" alt="" />
@@ -76,31 +87,15 @@
                         </div>
                     </form>
                 }
-                <div class="actions">
-                    <SupportButton Project="p" />
-                    @if (signedIn)
-                    {
-                        <button class="@((following ?? p.Following) ? "secondary" : "action")" disabled="@busy"
-                                @onclick="Follow">@((following ?? p.Following) ? "Отписаться" : "Подписаться")</button>
-                    }
-                    else
-                    {
-                        <a class="action" href="@AccountLinks.Login(Navigation)" data-enhance-nav="false">Подписаться</a>
-                    }
-                </div>
-                <nav aria-label="Разделы проекта">
-                    @if (showHelp) { <a href="#help">Помощь</a> }
-                    @if (showBlog) { <a href="#blog">Блог · @details.Updates.Count</a> }
-                    <a href="#comments">Отзывы · @details.Comments.Count</a>
-                    @if (p.CanEdit) { <a href="#tasks">Задачи · @p.TaskCount</a> }
-                </nav>
             </section>
             <aside>
                 <section class="people">
                     <h2>@(p.TeamName ?? (details.Members.Count > 1 ? "Команда" : "Автор"))</h2>
                     @foreach (var person in details.Members)
                     {
-                        <a href="/profiles/@person.Id"><RankedAvatar Id="person.Id" Experience="person.Experience" /> @person.Name · @Rank.From(person.Experience).Name</a> @(person.Id == p.CaptainId ? "Капитан" : "Участник")
+                        <a href="/profiles/@person.Id"><RankedAvatar Id="person.Id" Experience="person.Experience" /> @person.Name
+                            @if (details.Members.Count > 1 && person.Id == p.CaptainId) { <small>Капитан</small> }
+                        </a>
                     }
                     @if (!details.Members.Any(m => m.Id == p.OwnerId))
                     {
@@ -111,6 +106,46 @@
                     {
                         <div class="progress-label">Выполнено задач <strong>@p.CompletedTasks из @p.TaskCount</strong></div>
                         <progress class="task-progress" aria-label="Выполнено задач" value="@p.CompletedTasks" max="@p.TaskCount"></progress>
+                    }
+                    @if (p.CanEdit)
+                    {
+                        <section id="tasks">
+                            <details class="task-create">
+                                <summary class="add-task">Добавить задачу</summary>
+                                <form @onsubmit="AddTask" @onsubmit:preventDefault>
+                                    <fieldset class="task-draft" disabled="@busy">
+                                        <TaskFields CanConfirm="p.CanConfirm" Draft="draft" People="details.Members" @key="draft" />
+                                        <button class="action mt-2">Создать задачу</button>
+                                    </fieldset>
+                                </form>
+                            </details>
+                            @if (taskError is not null)
+                            {
+                                <p class="validation-message" role="alert">@taskError</p>
+                            }
+                            @foreach (var item in details.Tasks)
+                            {
+                                <fieldset class="task-card" id="task-@item.Id" disabled="@busy" @key="item.Id">
+                                    <legend class="task-title">@item.Title</legend>
+                                    <small>@(details.Members.FirstOrDefault(m => m.Id == item.AssigneeId)?.Name ?? "Без исполнителя")</small>
+                                    <TaskDeadline Item="item" />
+                                    <button type="button" class="edit-task" aria-label="Изменить задачу" title="Изменить задачу"
+                                            aria-expanded="@(editingTask == item.Id ? "true" : "false")"
+                                            @onclick="() => editingTask = editingTask == item.Id ? null : item.Id">
+                                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16 12-12a2.8 2.8 0 0 1 4 4L8 20l-5 1zM14 6l4 4"/></svg>
+                                    </button>
+                                    @if (editingTask == item.Id)
+                                    {
+                                        <div class="task-edit">
+                                            <TaskFields CanConfirm="p.CanConfirm" Item="item" People="details.Members"
+                                                PriorityChanged="value => RunTask(() => Projects.SetTaskPriorityAsync(Id, item.Id, value))"
+                                                StageChanged="value => RunTask(() => Projects.SetTaskStageAsync(Id, item.Id, value))"
+                                                Assigned="value => RunTask(() => Projects.AssignTaskAsync(Id, item.Id, value))" />
+                                        </div>
+                                    }
+                                </fieldset>
+                            }
+                        </section>
                     }
                 </section>
                 @if (showHelp)
@@ -152,7 +187,7 @@
                                                 <option value="">Без ссылки</option>
                                                 @foreach (var message in messages)
                                                 {
-                                                    <option value="@message.Id">@message.Author · @Excerpt(message.Body)</option>
+                                                    <option value="@message.Id">@message.Author, @Excerpt(message.Body)</option>
                                                 }
                                             </select>
                                         </label>
@@ -168,7 +203,7 @@
                         @foreach (var update in details.Updates)
                         {
                             <article class="entry" id="post-@update.Id">
-                                <small><a class="permalink" href="#post-@update.Id">@Date(update.CreatedAt)</a> · <a href="/profiles/@update.AuthorId">@update.Author</a> · @ProjectStageText.Get(update.Stage)</small>
+                                <small><a class="permalink" href="#post-@update.Id">@Date(update.CreatedAt)</a> <a href="/profiles/@update.AuthorId">@update.Author</a> @ProjectStageText.Get(update.Stage)</small>
                                 @if (update.Headline != null) { <h3>@update.Headline</h3> }
                                 <p class="body-text">@update.Body</p>
                                 <div class="resources">
@@ -186,7 +221,7 @@
                     </section>
                 }
                 <section id="comments">
-                    <h2>Отзывы · @details.Comments.Count</h2>
+                    <h2>Отзывы <small>@details.Comments.Count</small></h2>
                     @if (signedIn)
                     {
                         <form @onsubmit="Comment" @onsubmit:preventDefault>
@@ -208,44 +243,6 @@
                         <FeedbackEntry Message="message" Details="details" Changed="RefreshAsync" @key="message.Id" />
                     }
                 </section>
-                @if (p.CanEdit)
-                {
-                    <section id="tasks">
-                        <h2>Задачи · @p.TaskCount</h2>
-                        <details class="task-create">
-                            <summary class="add-task">Добавить задачу</summary>
-                            <form @onsubmit="AddTask" @onsubmit:preventDefault>
-                                <fieldset class="task-draft" disabled="@busy">
-                                    <p>После создания дедлайн изменить нельзя. Срок истекает в конце дня по Москве.</p>
-                                    <TaskFields CanConfirm="p.CanConfirm" Draft="draft" People="details.Members" @key="draft" />
-                                    <button class="action mt-2">Создать задачу</button>
-                                </fieldset>
-                            </form>
-                        </details>
-                        @if (taskError is not null)
-                        {
-                            <p class="validation-message" role="alert">@taskError</p>
-                        }
-                        @if (details.Tasks.Count > 0)
-                        {
-                            <small>Для награды исполнитель переводит задачу из «В работе» в «На проверке», а капитан подтверждает её статусом «Готово».</small>
-                        }
-                        @foreach (var item in details.Tasks)
-                        {
-                            <fieldset class="task-card" id="task-@item.Id" disabled="@busy" @key="item.Id">
-                                <legend class="task-title">@item.Title</legend>
-                                <TaskDeadline Item="item" />
-                                <details class="task-edit">
-                                    <summary>Изменить задачу · @(details.Members.FirstOrDefault(m => m.Id == item.AssigneeId)?.Name ?? "Без исполнителя")</summary>
-                                    <TaskFields CanConfirm="p.CanConfirm" Item="item" People="details.Members"
-                                        PriorityChanged="value => RunTask(() => Projects.SetTaskPriorityAsync(Id, item.Id, value))"
-                                        StageChanged="value => RunTask(() => Projects.SetTaskStageAsync(Id, item.Id, value))"
-                                        Assigned="value => RunTask(() => Projects.AssignTaskAsync(Id, item.Id, value))" />
-                                </details>
-                            </fieldset>
-                        }
-                    </section>
-                }
             </div>
         </project-view>
     }
@@ -280,6 +277,7 @@
         loading = true;
         details = null;
         draft = new();
+        editingTask = null;
         taskError = null;
         news = comment = "";
         commentError = publishError = null;
@@ -293,6 +291,7 @@
         if (Id == current) loading = false;
     }
 
+    private Guid? editingTask;
     private NewTaskInput draft = new();
     private string? taskError;
 

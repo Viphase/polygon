@@ -21,7 +21,7 @@ public sealed partial class RewardService
     private static string Reason(string reason) => reason.Trim().Length is >= 3 and <= 300
         ? reason.Trim() : throw new ValidationException("Укажите причину от 3 до 300 символов.");
 
-    public async Task ReviewAsync(Guid id, bool approve, string reason)
+    public async Task<RewardStatus> ReviewAsync(Guid id, bool approve, string reason)
     {
         var actor = await AdminAsync();
         await using var db = await factory.CreateDbContextAsync();
@@ -32,6 +32,7 @@ public sealed partial class RewardService
         await DecideAsync(db, claim, actor, approve, Reason(reason));
         await db.SaveChangesAsync();
         await tx.CommitAsync();
+        return claim.Status;
     }
 
     public async Task AdjustAsync(Guid id, Guid operation, long xp, long vertices, string reason,
@@ -82,7 +83,7 @@ public sealed partial class RewardService
     }
 
     public async Task<RewardReport> ReportAsync(Guid? id, RewardStatus status, int page, RewardKind? kind,
-        Guid? actor, DateTime? since, Guid? project)
+        Guid? actor, DateTime? since, Guid? project, int limit = 20)
     {
         await AdminAsync();
         await using var db = await factory.CreateDbContextAsync();
@@ -111,13 +112,13 @@ public sealed partial class RewardService
             entries = entries.Where(e => claims.Any(c => c.Id == e.ClaimId && c.ProjectId == project));
         }
         var rows = await decisions.OrderByDescending(c => c.CreatedAt).ThenBy(c => c.Id)
-            .Skip(page * 20).Take(21).Select(c => new ClaimRow(c,
+            .Skip(page * 20).Take(limit + 1).Select(c => new ClaimRow(c,
                 db.Projects.Where(p => p.Id == c.ProjectId && !p.IsHidden).Select(p => p.Title).FirstOrDefault(),
                 db.Updates.Where(u => c.Kind == RewardKind.Update && u.Id == c.SourceId &&
                     db.Projects.Any(p => p.Id == u.ProjectId && !p.IsHidden)).Select(u => u.Body).FirstOrDefault(),
                 profiles.Where(p => p.Id == c.RecipientId).Select(p => p.DisplayName).FirstOrDefault())).ToListAsync();
         var history = await entries.OrderByDescending(e => e.CreatedAt).ThenBy(e => e.Id)
-            .Skip(page * 20).Take(21).Select(e => new EntryRow(e,
+            .Skip(page * 20).Take(limit + 1).Select(e => new EntryRow(e,
                 profiles.Where(p => p.Id == e.ProfileId).Select(p => p.DisplayName).FirstOrDefault(),
                 claims.Where(c => c.Id == e.ClaimId).Select(c => (Guid?)c.ProjectId).FirstOrDefault(),
                 ledger.Any(r => r.ReversesId == e.Id))).ToListAsync();
@@ -126,7 +127,7 @@ public sealed partial class RewardService
             levels[Rank.From(group.Key).Level - 1] += group.Count;
         return new(await profiles.SumAsync(p => p.Experience), await profiles.SumAsync(p => p.Vertices),
             await claims.CountAsync(c => c.Status == RewardStatus.Pending),
-            await claims.CountAsync(c => c.Status == RewardStatus.Rejected && c.ReviewerId == null),
+            await claims.CountAsync(c => c.Status == RewardStatus.Rejected && c.Reason == "Достигнут лимит начислений"),
             levels, balance, rows, history, await entries.Where(e => e.Experience > 0).SumAsync(e => e.Experience),
             await entries.Where(e => e.Vertices > 0).SumAsync(e => e.Vertices));
     }

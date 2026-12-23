@@ -2,8 +2,8 @@
 @inject NavigationManager Navigation
 @inject ILogger<ProjectGallery> Logger
 
-<PageTitle>@Title — Polygon</PageTitle>
-<section class="gallery">
+<PageTitle>@Title | Polygon</PageTitle>
+<section class="gallery @(Mine || Following ? "reading" : "")">
     <div class="gallery-tools">
         <h1 class="visually-hidden">@Title</h1>
         <form class="search" @onsubmit="Apply" @onsubmit:preventDefault>
@@ -61,12 +61,22 @@
     }
     else
     {
-        <project-tiles class="tiles">
+        @if (Following || Mine)
+        {
             @foreach (var item in items.Take(limit))
             {
-                <ProjectCard ShowNews="Following" Project="item" @key="item.Id" />
+                <ProjectCard Row ShowNews="Following" Project="item" @key="item.Id" />
             }
-        </project-tiles>
+        }
+        else
+        {
+            <project-tiles class="tiles">
+                @foreach (var item in items.Take(limit))
+                {
+                    <ProjectCard Project="item" @key="item.Id" />
+                }
+            </project-tiles>
+        }
         @if (items.Count > limit)
         {
             <button class="more" @onclick="More">Показать ещё</button>

@@ -1,4 +1,4 @@
-.settings-main { max-width:680px; }
+.settings-main { width:100%; }
 .settings-panel { padding:clamp(18px,3vw,32px); margin-bottom:22px; border:1px solid var(--line); border-radius:var(--panel-radius); }
 .settings-success { color:var(--accent); margin-bottom:20px; }
 .settings-panel ::deep .settings-button { border-radius:var(--control-radius); justify-self:start; padding-inline:24px; }

@@ -68,7 +68,7 @@
     @if (sent) { <p role="status">Отклик опубликован</p> }
     @foreach (var group in Details.Responses.GroupBy(m => m.HelpId).OrderByDescending(g => g.Key == Project.HelpId))
     {
-        <h3>@(group.Key == Project.HelpId ? "Отклики" : "Набор закрыт") · @group.Count()</h3>
+        <h3>@(group.Key == Project.HelpId ? "Отклики" : "Набор закрыт") <small>@group.Count()</small></h3>
         @if (group.Key != Project.HelpId) { <p class="body-text">@group.First().HelpTopic</p> }
         @foreach (var message in group)
         {

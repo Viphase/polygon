@@ -6,16 +6,11 @@
 @inject ProjectCreationService Creation
 @inject NavigationManager Navigation
 
-<PageTitle>Создать проект — Polygon</PageTitle>
+<PageTitle>Создать проект | Polygon</PageTitle>
 <section class="editor project-editor">
     <a class="back" href="/projects">← Все проекты</a>
     <header class="editor-title">
-        <svg viewBox="0 0 124 88" aria-hidden="true">
-            <path fill="currentColor" opacity=".22" d="M8 55 56 31 111 57 63 82Z"/>
-            <path fill="currentColor" opacity=".55" d="M8 43 56 19 111 45 63 70Z"/>
-            <path fill="currentColor" d="M8 31 56 7 111 33 63 58Z"/>
-            <path stroke="var(--paper)" stroke-width="4" fill="none" d="m43 32 13 7 22-12"/>
-        </svg>
+        <img width="34" height="38" src="/images/mark.svg" alt="" />
         <h1>Новый проект</h1>
     </header>
     <EditForm Model="input" OnValidSubmit="Create" FormName="create-project">
@@ -27,7 +22,7 @@
             </label>
             <ValidationMessage For="() => input.Title" />
             <label>Описание
-                <small id="word-count">Минимум @ProjectText.MinimumWords слов · сейчас @words</small>
+                <small id="word-count">Минимум @ProjectText.MinimumWords слов, сейчас @words</small>
                 <InputTextArea @bind-Value="input.Description" rows="5" maxlength="5000"
                                aria-describedby="word-count" @oninput="CountWords"
                                placeholder="Что вы делаете, для кого и что уже можно попробовать?" />
@@ -99,7 +94,6 @@
         </section>
         <section class="form-panel">
             <h2>Задачи <small>по желанию</small></h2>
-            <p>Дедлайн действует до конца выбранного дня по Москве. После создания задачи изменить его нельзя.</p>
             @for (int i = 0; i < input.Tasks.Count; i++)
             {
                 var draft = input.Tasks[i];

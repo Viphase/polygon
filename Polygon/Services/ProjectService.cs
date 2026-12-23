@@ -86,8 +86,8 @@ public sealed class ProjectService(
                 HelpId = p.HelpId,
                 HelpUrl = full ? p.HelpUrl : null,
                 TrailerUrl = full ? p.TrailerUrl : null,
-                TaskCount = p.Tasks.Count(),
-                CompletedTasks = p.Tasks.Count(t => t.CompletedAt != null),
+                TaskCount = full ? p.Tasks.Count() : 0,
+                CompletedTasks = full ? p.Tasks.Count(t => t.CompletedAt != null) : 0,
                 CreatedAt = p.CreatedAt,
                 UpdatedAt = p.UpdatedAt,
                 LatestNews = includeNews ? db.Updates.Where(u => u.ProjectId == p.Id)
@@ -112,7 +112,7 @@ public sealed class ProjectService(
         var query = Cards(db, viewer, searchText: searchText, includeNews: following);
         if (stages.Length > 0) query = query.Where(p => stages.Contains(p.Stage));
         if (onlyWithHelp) query = query.Where(p => p.HelpId != null);
-        if (following) query = query.Where(p => p.Following);
+        if (following) query = query.Where(p => p.Following && !p.CanEdit);
         if (mine) query = query.Where(p => p.CanEdit);
 
         var ordered = following ? query.OrderByDescending(p => p.UpdatedAt) : query.OrderByDescending(p => p.CreatedAt);
@@ -252,6 +252,8 @@ public sealed class ProjectService(
             INSERT INTO project_interests (project_id, profile_id, supported, following, supported_at)
             SELECT id, {viewer}, {supported ?? false}, {following ?? false}, CASE WHEN {supported ?? false} THEN now() END
             FROM projects WHERE id = {projectId} AND NOT is_hidden
+                AND (NOT {following == true} OR (owner_id <> {viewer} AND NOT EXISTS (
+                    SELECT 1 FROM project_members WHERE project_id = {projectId} AND profile_id = {viewer})))
             ON CONFLICT (project_id, profile_id) DO UPDATE SET
                 supported_at = CASE WHEN {supported}::boolean IS NULL THEN project_interests.supported_at
                     WHEN NOT {supported}::boolean THEN NULL
@@ -259,7 +261,7 @@ public sealed class ProjectService(
                 supported = COALESCE({supported}::boolean, project_interests.supported),
                 following = COALESCE({following}::boolean, project_interests.following)
             """);
-        if (rows == 0) throw new InvalidOperationException("Проект недоступен.");
+        if (rows == 0) throw new ValidationException("Проект недоступен или вы в его команде.");
     }
 
     private static IQueryable<Project> Editable(AppDbContext db, Guid id, Guid viewer) =>

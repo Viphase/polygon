@@ -2,7 +2,7 @@
 @inject ProjectService Projects
 @inject ILogger<PublicProfile> Logger
 
-<PageTitle>@(profile?.DisplayName ?? "Профиль") — Polygon</PageTitle>
+<PageTitle>@(profile?.DisplayName ?? "Профиль") | Polygon</PageTitle>
 <div class="detail">
     <a class="back" href="/projects">← К проектам</a>
     @if (profile is not null)
@@ -12,9 +12,6 @@
             <h1>@profile.DisplayName</h1>
             <div class="level"><RankProgress Experience="profile.Experience" Vertices="profile.Vertices" /></div>
         </header>
-        <AuthorizeView Roles="Administrator">
-            <AdminControls Id="Id" Profile @key="Id" />
-        </AuthorizeView>
         <section aria-labelledby="projects-title">
             <h2 id="projects-title">Проекты</h2>
             @if (profile.Projects.Count == 0)
@@ -24,7 +21,7 @@
             <div class="projects">
                 @foreach (var project in profile.Projects)
                 {
-                    <ProjectCard @key="project.Id" Project="project" />
+                    <ProjectCard Row @key="project.Id" Project="project" />
                 }
             </div>
         </section>

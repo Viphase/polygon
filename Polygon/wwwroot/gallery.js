@@ -53,7 +53,7 @@
     let previousGallery = null;
     document.addEventListener("click", event => {
         if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;
-        const card = event.target.closest(".work-link, .comments, .work .request");
+        const card = event.target.closest(".work-link, .comments");
         if (card) previousGallery = { project: card.pathname, gallery: location.href, scroll: scrollY };
         if (event.target.closest("[data-gallery-back]") && previousGallery?.project === location.pathname) {
             event.preventDefault();
@@ -105,7 +105,22 @@
 
     // A project may finish loading after the router has already looked for the fragment.
     customElements.define("project-view", class extends HTMLElement {
+        fitCover({ target }) {
+            if (!target.matches(".hero-cover") || !target.naturalHeight) return;
+            const ratio = target.naturalWidth / target.naturalHeight;
+            target.classList.toggle("portrait-cover", ratio <= 1.1);
+            this.style.setProperty("--cover-width", "min(" + (74 * ratio) + "vh," + (640 * ratio) + "px)");
+        }
+
+        disconnectedCallback() {
+            this.removeEventListener("load", this.fitCover, true);
+        }
+
         connectedCallback() {
+            // Blazor can connect the custom element before inserting its image.
+            this.addEventListener("load", this.fitCover, true);
+            const cover = this.querySelector(".hero-cover");
+            if (cover?.complete) this.fitCover({ target: cover });
             const fragment = location.hash.slice(1);
             if (!fragment) return;
             requestAnimationFrame(() => requestAnimationFrame(() => {

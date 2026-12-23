@@ -17,9 +17,10 @@ public enum AdminAction
 }
 
 public record AccountRow(Guid Id, string Login, string Name, bool Blocked, bool Deleted, bool Admin, bool Self);
-public record ContentRow(Guid Id, Guid ProjectId, string Title, string Body, bool Hidden, bool ParentHidden);
+public record ContentRow(Guid Id, Guid ProjectId, string Title, string Body, bool Hidden, bool ParentHidden,
+    Guid AuthorId, string Author, string? Login = null);
 public record AdminSummary(int Users, int Blocked, int Deleted, int Projects, int HiddenProjects, int Comments, int HiddenComments);
-public record AuditRow(AdminEvent Entry, string Actor);
+public record AuditRow(AdminEvent Entry, string Actor, string Target, AdminAction? Undo);
 
 public sealed class AdminService(CurrentAccountService current, IServiceScopeFactory scopes,
     IDbContextFactory<AppDbContext> factory)
@@ -57,7 +58,7 @@ public sealed class AdminService(CurrentAccountService current, IServiceScopeFac
             await db.Feedbacks.CountAsync(f => f.IsHidden));
     }
 
-    public async Task<List<AccountRow>> AccountsAsync(string search, int page, Guid? id = null)
+    public async Task<List<AccountRow>> AccountsAsync(string search, int page, Guid? id = null, int limit = PageSize)
     {
         await using var scope = scopes.CreateAsyncScope();
         var auth = scope.ServiceProvider.GetRequiredService<AuthDbContext>();
@@ -79,7 +80,7 @@ public sealed class AdminService(CurrentAccountService current, IServiceScopeFac
         }
         var admins = AdminIds(auth);
         var users = await query.OrderBy(u => u.UserName).ThenBy(u => u.Id)
-            .Skip(page * PageSize).Take(PageSize + 1)
+            .Skip(page * PageSize).Take(limit + 1)
             .Select(u => new { u.Id, u.UserName, u.IsBlocked, u.IsDeleted, Admin = admins.Contains(u.Id) })
             .ToListAsync();
         var ids = users.Select(u => u.Id).ToArray();
@@ -88,38 +89,75 @@ public sealed class AdminService(CurrentAccountService current, IServiceScopeFac
             u.IsBlocked, u.IsDeleted, u.Admin, u.Id == actor)).ToList();
     }
 
-    public async Task<List<ContentRow>> ContentAsync(bool comments, int page)
+    public async Task<List<ContentRow>> ContentAsync(bool comments, int page, int limit = PageSize)
     {
         await RequireAdminAsync();
         await using var db = await factory.CreateDbContextAsync();
-        return comments
+        var rows = comments
             ? await db.Feedbacks.OrderByDescending(f => f.CreatedAt).ThenBy(f => f.Id)
-                .Skip(page * PageSize).Take(PageSize + 1)
-                .Select(f => new ContentRow(f.Id, f.ProjectId, f.Project.Title + " · " + f.Author.DisplayName,
-                    f.Body, f.IsHidden, f.Project.IsHidden)).ToListAsync()
+                .Skip(page * PageSize).Take(limit + 1)
+                .Select(f => new ContentRow(f.Id, f.ProjectId, f.Project.Title,
+                    f.Body, f.IsHidden, f.Project.IsHidden, f.AuthorId, f.Author.DisplayName, null)).ToListAsync()
             : await db.Projects.Where(p => !db.RewardClaims.Any(c => c.ProjectId == p.Id &&
                 c.Kind == RewardKind.Moderation && c.Status != RewardStatus.Granted)).OrderByDescending(p => p.CreatedAt).ThenBy(p => p.Id)
-                .Skip(page * PageSize).Take(PageSize + 1)
-                .Select(p => new ContentRow(p.Id, p.Id, p.Title, p.Owner.DisplayName, p.IsHidden, false)).ToListAsync();
+                .Skip(page * PageSize).Take(limit + 1)
+                .Select(p => new ContentRow(p.Id, p.Id, p.Title, "", p.IsHidden, false, p.OwnerId, p.Owner.DisplayName, null)).ToListAsync();
+        await using var scope = scopes.CreateAsyncScope();
+        var auth = scope.ServiceProvider.GetRequiredService<AuthDbContext>();
+        var ids = rows.Select(r => r.AuthorId).Distinct().ToArray();
+        var logins = await auth.Users.Where(u => ids.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.UserName);
+        return rows.Select(r => r with { Login = logins.GetValueOrDefault(r.AuthorId) }).ToList();
     }
 
-    public async Task<List<AuditRow>> HistoryAsync(int page)
+    public async Task<List<AuditRow>> HistoryAsync(int page, int limit = PageSize)
     {
         await using var scope = scopes.CreateAsyncScope();
         var auth = scope.ServiceProvider.GetRequiredService<AuthDbContext>();
         await AuthorizeAsync(auth);
         await using var db = await factory.CreateDbContextAsync();
         Task<List<AdminEvent>> Recent(DbSet<AdminEvent> events) => events.AsNoTracking()
-            .OrderByDescending(e => e.CreatedAt).ThenBy(e => e.Id).Take((page + 1) * PageSize + 1).ToListAsync();
-        var entries = (await Recent(auth.AccountEvents)).Concat(await Recent(db.ContentEvents))
-            .OrderByDescending(e => e.CreatedAt).ThenBy(e => e.Id).Skip(page * PageSize).Take(PageSize + 1).ToList();
-        var ids = entries.Select(e => e.ActorId).ToArray();
+            .OrderByDescending(e => e.CreatedAt).ThenBy(e => e.Id).Take(page * PageSize + limit + 1).ToListAsync();
+        var recent = (await Recent(auth.AccountEvents)).Concat(await Recent(db.ContentEvents))
+            .OrderByDescending(e => e.CreatedAt).ThenBy(e => e.Id).ToList();
+        var entries = recent.Skip(page * PageSize).Take(limit + 1).ToList();
+        var targets = entries.Select(e => e.TargetId).Distinct().ToArray();
+        var ids = entries.Select(e => e.ActorId).Concat(targets.Select(id => (Guid?)id)).ToArray();
         var names = await auth.Users.Where(u => ids.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.UserName);
+        var titles = await db.Projects.Where(p => targets.Contains(p.Id))
+            .ToDictionaryAsync(p => p.Id, p => p.Title);
+        var comments = await db.Feedbacks.Where(f => targets.Contains(f.Id))
+            .Select(f => new { f.Id, Text = f.Body.Substring(0, 70) })
+            .ToDictionaryAsync(f => f.Id, f => f.Text);
+        string Target(Guid id) => names.GetValueOrDefault(id) is string login ? "@" + login
+            : titles.GetValueOrDefault(id) ?? comments.GetValueOrDefault(id) ?? id.ToString();
+        var latest = recent.DistinctBy(e => e.TargetId).Select(e => e.Id).ToHashSet();
         return entries.Select(e => new AuditRow(e, e.ActorId is Guid actor
-            ? names.GetValueOrDefault(actor) ?? actor.ToString() : "Консоль сервера")).ToList();
+            ? names.GetValueOrDefault(actor) ?? actor.ToString() : "Консоль сервера",
+            Target(e.TargetId), latest.Contains(e.Id) ? Inverse(e.Action) : null)).ToList();
     }
 
-    public async Task ChangeAccountAsync(Guid id, AdminAction action)
+    private static AdminAction? Inverse(string action) => action switch
+    {
+        nameof(AdminAction.Block) => AdminAction.Unblock,
+        nameof(AdminAction.Unblock) => AdminAction.Block,
+        nameof(AdminAction.DeleteAccount) => AdminAction.RestoreAccount,
+        nameof(AdminAction.RestoreAccount) => AdminAction.DeleteAccount,
+        nameof(AdminAction.HideProject) => AdminAction.RestoreProject,
+        nameof(AdminAction.RestoreProject) => AdminAction.HideProject,
+        nameof(AdminAction.HideComment) => AdminAction.RestoreComment,
+        nameof(AdminAction.RestoreComment) => AdminAction.HideComment,
+        _ => null
+    };
+
+    private static async Task CheckUndoAsync(DbSet<AdminEvent> events, Guid target, Guid expected, AdminAction action)
+    {
+        var last = await events.Where(e => e.TargetId == target)
+            .OrderByDescending(e => e.CreatedAt).ThenBy(e => e.Id).FirstOrDefaultAsync();
+        if (last == null || last.Id != expected || Inverse(last.Action) != action)
+            throw new ContentChangedException();
+    }
+
+    public async Task ChangeAccountAsync(Guid id, AdminAction action, Guid? undo = null)
     {
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AuthDbContext>();
@@ -127,6 +165,7 @@ public sealed class AdminService(CurrentAccountService current, IServiceScopeFac
         // Serialize account decisions before rechecking the actor, including across app instances.
         await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(71809421)");
         var actor = await AuthorizeAsync(db);
+        if (undo.HasValue) await CheckUndoAsync(db.AccountEvents, id, undo.Value, action);
         if (id == actor) throw new UnauthorizedAccessException();
         var target = await db.Users.SingleOrDefaultAsync(u => u.Id == id) ?? throw new ContentChangedException();
         var admins = AdminIds(db);
@@ -213,12 +252,20 @@ public sealed class AdminService(CurrentAccountService current, IServiceScopeFac
     private static AdminEvent Entry(Guid actor, Guid id, AdminAction action) =>
         new() { ActorId = actor, TargetId = id, Action = action.ToString() };
 
-    public async Task ChangeContentAsync(Guid id, AdminAction action)
+    public async Task ChangeContentAsync(Guid id, AdminAction action, Guid? undo = null)
     {
         await using var scope = scopes.CreateAsyncScope();
         var actor = await AuthorizeAsync(scope.ServiceProvider.GetRequiredService<AuthDbContext>());
         await using var db = await factory.CreateDbContextAsync();
         await using var tx = await db.Database.BeginTransactionAsync();
+        if (undo.HasValue)
+        {
+            if (action is AdminAction.HideComment or AdminAction.RestoreComment)
+                await db.Database.ExecuteSqlInterpolatedAsync($"SELECT id FROM feedback WHERE id = {id} FOR UPDATE");
+            else
+                await db.Database.ExecuteSqlInterpolatedAsync($"SELECT id FROM projects WHERE id = {id} FOR UPDATE");
+            await CheckUndoAsync(db.ContentEvents, id, undo.Value, action);
+        }
         var hide = action is AdminAction.HideProject or AdminAction.HideComment;
         var changed = action switch
         {

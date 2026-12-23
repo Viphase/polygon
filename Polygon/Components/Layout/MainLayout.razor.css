@@ -6,7 +6,7 @@
     display: flex;
     align-items: center;
 }
-.header-inner { min-height: 82px; gap: clamp(24px, 5vw, 90px); }
+.header-inner { min-height: 82px; gap: clamp(14px, 3vw, 52px); }
 .wordmark {
     gap: 9px;
     color: var(--ink);
@@ -17,7 +17,7 @@
     padding-bottom: 4px;
 }
 .wordmark img { margin-top: 6px; }
-.site-nav { gap: clamp(18px, 2.4vw, 44px); align-self: stretch; }
+.site-nav { gap: clamp(12px, 1.65vw, 32px); align-self: stretch; }
 .site-nav ::deep a {
     display: grid;
     place-items: center;
@@ -71,29 +71,33 @@ summary img { display:block; background:var(--subtle); object-fit: cover; width:
     background: var(--paper);
     padding: 18px;
 }
-@media (max-width: 1050px) {
+@media (max-width: 1190px) {
     .header-inner { min-height: 68px; gap: 16px; }
     .tools { gap: 12px; }
     .create span { display: none; }
     .create { width: 40px; padding: 0; min-height: 40px; }
     .site-nav ::deep a { font-size: 14px; }
 }
-@media (max-width: 730px) {
+@media (max-width: 899px) {
     .site-nav {
         position: fixed;
         inset: auto 0 0;
         z-index: 5;
         background: var(--paper);
         border-top: 1px solid var(--line);
-        justify-content: space-evenly;
+        justify-content: space-evenly; overflow-x:auto; white-space:nowrap;
         padding-bottom: env(safe-area-inset-bottom);
         gap: 0;
     }
-    .site-nav ::deep a { height: 55px; font-size: clamp(12px, 3.6vw, 13px); padding: 0 3px; }
+    .site-nav ::deep a { height: 55px; font-size: clamp(11px, 3.25vw, 14px); padding: 0 3px; }
     .site-nav ::deep a.active::after { top: -1px; bottom: auto; }
     .wordmark { font-size: 24px; gap: 6px; }
     .wordmark img { width: 29px; height: 33px; }
     .tools { gap: 9px; }
     .login { font-size: 14px; }
     .header-inner { gap: 4px; }
+}
+
+@media(max-width:365px) {
+    .site-nav ::deep a { padding-inline:1px; font-size:10.5px; }
 }

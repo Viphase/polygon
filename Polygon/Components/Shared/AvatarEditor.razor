@@ -1,17 +1,9 @@
 @inject ProfileService Profiles
 @inject NavigationManager Navigation
 
-<section class="avatar-editor" aria-label="Уровень и опыт">
+<section class="avatar-editor" aria-label="Фото профиля">
     <div class="portrait">
-        <RankedAvatar Id="Profile.Id" Experience="Profile.Experience" Size="176" Preview="@preview" />
-    </div>
-    <div class="heading">
-        <h2>@Profile.Name</h2>
-        <a class="identity" href="/profiles/@Profile.Id">Открыть профиль ↗</a>
-    </div>
-    <div class="level">
-        <RankProgress Experience="Profile.Experience" Vertices="Profile.Vertices" Expanded />
-        @if (Profile.Frozen) { <p>Расходование вертексов приостановлено</p> }
+        <RankedAvatar Id="Profile.Id" Experience="Profile.Experience" Size="84" Preview="@preview" />
     </div>
     <div class="photo-actions">
         <div class="controls">

@@ -1,19 +1,14 @@
-﻿@page "/statistics"
 @using Microsoft.EntityFrameworkCore
 @using Polygon.Data
-@attribute [Microsoft.AspNetCore.Authorization.Authorize(Roles = Polygon.Data.Auth.AuthRoleSeeder.AdministratorRole)]
 @inject IDbContextFactory<AppDbContext> DbFactory
 @inject AdminService Admin
 @inject ILogger<Statistics> Logger
 
-<PageTitle>Статистика Polygon</PageTitle>
-
 <section class="statistics">
-    <h1>Статистика</h1>
 
     @if (isLoading)
     {
-        <p>Загрузка данных...</p>
+        <p>Загрузка данных…</p>
     }
     else if (errorMessage is not null)
     {
@@ -23,43 +18,24 @@
     }
     else
     {
-        <h2>Проекты и владельцы</h2>
+        <h2>Опубликованные проекты</h2>
 
         <table class="table">
             <thead>
                 <tr>
                     <th>Проект</th>
                     <th>Владелец</th>
-                    <th>Стадия</th>
+                    <th>Этап</th><th>Задач</th>
                 </tr>
             </thead>
             <tbody>
+                @if (projectOwners.Count == 0) { <tr><td colspan="4">Нет опубликованных проектов</td></tr> }
                 @foreach (var item in projectOwners)
                 {
                     <tr>
                         <td>@item.Title</td>
                         <td>@item.OwnerName</td>
-                        <td>@item.Stage</td>
-                    </tr>
-                }
-            </tbody>
-        </table>
-
-        <h2>Количество задач по проектам</h2>
-
-        <table class="table">
-            <thead>
-                <tr>
-                    <th>Проект</th>
-                    <th>Количество задач</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var item in taskCounts)
-                {
-                    <tr>
-                        <td>@item.Title</td>
-                        <td>@item.TaskCount</td>
+                        <td>@ProjectStageText.Get(item.Stage)</td><td>@item.TaskCount</td>
                     </tr>
                 }
             </tbody>
@@ -72,16 +48,17 @@
                 <tr>
                     <th>Задача</th>
                     <th>Проект</th>
-                    <th>Дедлайн (UTC)</th>
+                    <th>Дедлайн (МСК)</th>
                 </tr>
             </thead>
             <tbody>
+                @if (overdueTasks.Count == 0) { <tr><td colspan="3">Нет просроченных задач</td></tr> }
                 @foreach (var item in overdueTasks)
                 {
                     <tr>
                         <td>@item.Title</td>
                         <td>@item.ProjectTitle</td>
-                        <td>@item.DueAt.ToString("dd.MM.yyyy HH:mm")</td>
+                        <td>@item.DueAt.AddHours(3).ToString("dd.MM.yyyy HH:mm")</td>
                     </tr>
                 }
             </tbody>
@@ -94,16 +71,12 @@
     private string? errorMessage;
 
     private List<ProjectOwnerRow> projectOwners = [];
-    private List<TaskCountRow> taskCounts = [];
     private List<OverdueTaskRow> overdueTasks = [];
 
     private sealed record ProjectOwnerRow(
         string Title,
         string OwnerName,
-        ProjectStage Stage);
-
-    private sealed record TaskCountRow(
-        string Title,
+        ProjectStage Stage,
         int TaskCount);
 
     private sealed record OverdueTaskRow(
@@ -127,22 +100,10 @@
                 .Select(p => new ProjectOwnerRow(
                     p.Title,
                     p.Owner.DisplayName,
-                    p.Stage));
+                    p.Stage, p.Tasks.Count));
 
             projectOwners = await query1.ToListAsync();
 
-            // Запрос 2: количество задач
-            var query2 = db.Projects
-                .AsNoTracking().Where(p => !p.IsHidden)
-                .TagWith("Polygon statistics: query 2")
-                .OrderBy(p => p.Title)
-                .Select(p => new TaskCountRow(
-                    p.Title,
-                    p.Tasks.Count));
-
-            taskCounts = await query2.ToListAsync();
-
-            // Запрос 3: просроченные задачи
             var now = DateTime.UtcNow;
 
             var query3 = db.Tasks

@@ -20,7 +20,7 @@ time { display:block; font-size:13px; color:var(--muted); }
 .stage-badge, .priority-badge {
     gap:6px; font-size:13px; font-weight:650; color:var(--tone);
     background:color-mix(in srgb,var(--tone) 9%,var(--paper));
-    border-radius:20px; padding:6px 10px;
+    border-radius:var(--control-radius); padding:6px 10px;
 }
 svg { width:16px; height:16px; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; fill:none; }
 .bars { display:flex; align-items:end; gap:2px; }

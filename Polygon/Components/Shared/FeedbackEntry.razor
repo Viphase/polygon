@@ -1,7 +1,7 @@
 @inject RewardService Rewards
 <article class="entry" id="feedback-@Message.Id">
     <strong><a href="/profiles/@Message.AuthorId"><RankedAvatar Id="Message.AuthorId" Experience="Message.Experience" /> @Message.Author</a></strong>
-    <small><a class="permalink" href="#feedback-@Message.Id">@Message.CreatedAt.AddHours(3).ToString("dd.MM.yyyy · HH:mm")</a></small>
+    <small><a class="permalink" href="#feedback-@Message.Id">@Message.CreatedAt.AddHours(3).ToString("dd.MM.yyyy HH:mm")</a></small>
     <p class="body-text">@Message.Body</p>
     @if (Message.Mark is RewardKind mark)
     {
@@ -20,9 +20,6 @@
             @if (failed) { <p role="alert">Не удалось отметить помощь. Обновите страницу.</p> }
         </details>
     }
-    <AuthorizeView Roles="Administrator">
-        <AdminControls Id="Message.Id" Label="@Message.Author" Comment Changed="Changed" @key="Message.Id" />
-    </AuthorizeView>
 </article>
 
 @code {

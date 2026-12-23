@@ -7,20 +7,20 @@
     <p role="alert">@error</p>
     <button class="secondary" @onclick="Load">Обновить</button>
 }
-@if (rows.Count > 0 || Moderate || page > 0)
+@if (rows.Count > 0 || Moderate)
 {
-    <section class="queue">
-        <h2>@(Moderate ? "Проверка проектов" : "Заявки на публикацию")</h2>
+    <section class="queue reading">
+        @if (!Moderate) { <h2>Заявки на публикацию</h2> }
         @if (rows.Count == 0 && !busy) { <p>Нет проектов на проверке.</p> }
-        @foreach (var row in rows.Take(10))
+        @foreach (var row in rows.Take(limit))
         {
             <article @key="row.Id">
-                <small>@row.Author · @ProjectStageText.Get(row.Stage)</small>
+                <small>@row.Author <span class="ms-2">@ProjectStageText.Get(row.Stage)</span></small>
                 <h3>@row.Title</h3>
                 @if (Moderate)
                 {
                     <p>@row.Description</p>
-                    @if (row.Help != null) { <p>Запрос помощи · @row.Help</p> }
+                    @if (row.Help != null) { <p><strong>Запрос помощи</strong> @row.Help</p> }
                     @foreach (var link in new[] { row.Website, row.Trailer, row.Survey })
                     {
                         @if (link != null) { <a href="@link" target="_blank" rel="noopener noreferrer">@link ↗</a> }
@@ -42,19 +42,18 @@
                 }
                 else
                 {
-                    <p>@(row.Status == RewardStatus.Pending ? "На проверке" : $"Отклонено · {row.Reason}")</p>
+                    <p>@(row.Status == RewardStatus.Pending ? "На проверке" : $"Отклонено. {row.Reason}")</p>
                 }
             </article>
         }
-        @if (page > 0) { <button class="secondary" disabled="@busy" @onclick="() => Move(-1)">Назад</button> }
-        @if (rows.Count > 10) { <button class="secondary" disabled="@busy" @onclick="() => Move(1)">Далее</button> }
+        @if (rows.Count > limit) { <button class="secondary" disabled="@busy" @onclick="More">Показать ещё</button> }
     </section>
 }
 @code {
     [Parameter] public bool Moderate { get; set; }
     private List<Submission> rows = [];
     private bool busy;
-    private int page;
+    private int limit = 10;
     private string? error, preview;
     private Guid? previewId, rejectId;
     private string reason = "";
@@ -63,7 +62,7 @@
         if (Moderate || await Account.GetUserIdAsync() != null) await Load();
     }
     private void Reject(Guid id) { rejectId = id; reason = ""; }
-    private Task Move(int delta) { page += delta; return Load(); }
+    private Task More() { limit += 10; return Load(); }
     private Task Load() => Run(null);
     private Task Decide(Guid id, bool approve) => Run(() => Rewards.ModerateAsync(id, approve, reason));
     private Task Show(Guid id) => Run(async () => { preview = await Rewards.ReviewCoverAsync(id); previewId = id; }, false);
@@ -79,7 +78,7 @@
             {
                 previewId = rejectId = null;
                 preview = null;
-                rows = await Rewards.SubmissionsAsync(Moderate, page);
+                rows = await Rewards.SubmissionsAsync(Moderate, 0, limit);
             }
         }
         catch (System.ComponentModel.DataAnnotations.ValidationException ex) { error = ex.Message; }

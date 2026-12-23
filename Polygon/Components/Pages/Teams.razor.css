@@ -16,8 +16,6 @@ article,.invite { border:1px solid var(--line); overflow-wrap:anywhere; min-widt
 .invite div { margin-right:auto; }
 small { display:block; }
 h3 { margin:0 0 4px; font-size:21px; }
-.mark { color:var(--accent); background:var(--subtle); border-radius:16px; width:52px; height:52px; flex:none; display:grid; place-items:center; }
-.mark svg { width:28px; height:28px; }
 ul { list-style:none; padding:0; margin:20px 0; }
 li { justify-content:space-between; padding:7px 0; }
 li a { color:var(--ink); font-weight:700; font-size:14px; min-width:0; }

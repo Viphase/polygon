@@ -1,7 +1,5 @@
-.project-editor { max-width: 800px; }
 .editor-title, .draft-title, .form-panel h2 { display:flex; align-items:center; gap:12px; }
 .draft-title { justify-content:space-between; }
-.editor-title svg { width:clamp(44px,6vw,62px); height:auto; stroke:none; flex:none; color:var(--accent); }
 .editor-title h1 { margin:0; font-size:clamp(28px,4vw,36px); }
 .project-editor p { color:var(--muted); margin:0; }
 .form-panel {

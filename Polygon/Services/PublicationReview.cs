@@ -9,7 +9,7 @@ public record Submission(Guid Id, string Title, string Author, string Descriptio
 
 public sealed partial class RewardService
 {
-    public async Task<List<Submission>> SubmissionsAsync(bool moderate, int page)
+    public async Task<List<Submission>> SubmissionsAsync(bool moderate, int page, int limit = 10)
     {
         var viewer = moderate ? await AdminAsync() : await current.RequireUserIdAsync();
         await using var db = await factory.CreateDbContextAsync();
@@ -21,7 +21,7 @@ public sealed partial class RewardService
             orderby c.CreatedAt descending, c.Id
             select new Submission(p.Id, p.Title, p.Owner.DisplayName, p.Description, p.Website, p.HelpNeeded,
                 p.Stage, p.Cover != null, c.Status, c.Reason, p.TrailerUrl, p.HelpUrl))
-            .Skip(page * 10).Take(11).ToListAsync();
+            .Skip(page * 10).Take(limit + 1).ToListAsync();
     }
 
     public async Task<string?> ReviewCoverAsync(Guid id)

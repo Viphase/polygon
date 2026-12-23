@@ -1,11 +1,28 @@
-.admin { max-width:1040px; margin:36px auto; overflow-wrap:anywhere; }
+.admin { max-width:var(--page-width); margin:36px auto; overflow-wrap:anywhere; }
 nav, form, footer { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:24px 0; }
-nav button { border-radius:var(--control-radius); padding:10px 14px; min-height:44px; font-weight:700; }
-nav button:hover, nav button[aria-pressed=true] { background:var(--subtle); color:var(--accent); }
-input { flex:1; min-width:0; border:1px solid var(--line); background:var(--paper); color:var(--ink); border-radius:var(--control-radius); padding:10px 14px; }
-article { border:1px solid var(--line); border-radius:var(--panel-radius); padding:clamp(16px,3vw,26px); margin:12px 0; color:var(--secondary); }
-h2 { font-size:19px; color:var(--ink); margin:6px 0; }
-p { white-space:pre-wrap; }
-.metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr)); gap:12px; margin-bottom:20px; }
-strong { display:block; font-size:40px; color:var(--accent); }
-footer { justify-content:center; gap:16px; }
+nav button { border-radius:var(--control-radius); padding:9px 11px; min-height:44px; font-weight:700; }
+nav button:hover { color:var(--accent); }
+nav button[aria-pressed=true] { background:var(--subtle); color:var(--accent); }
+input { flex:1; min-width:0; border:1px solid var(--line); background:var(--paper); color:var(--ink); border-radius:var(--control-radius); padding:9px 11px; }
+article,.buttons,.identity { display:flex; gap:8px 14px; align-items:center; flex-wrap:wrap; }
+article { border-top:1px solid var(--line); padding:14px 0; font-size:14px; }
+.identity { flex:1 1 270px; min-width:0; }
+.identity p { width:100%; margin:0; white-space:pre-wrap; }
+article ::deep .moderation { margin:0; gap:10px; }
+article ::deep .moderation:has(form) { flex-basis:100%; }
+article ::deep .moderation:not(:has(form)) button,article .secondary { min-height:40px; font-size:14px; padding:8px 12px; }
+h2 { font-size:17px; margin:0; }
+.overview { display:grid; grid-template-columns:auto auto 1fr; gap:12px 24px; align-items:baseline; }
+dd { margin:0; font-variant-numeric:tabular-nums; }
+dd + dd { color:var(--muted); font-size:14px; }
+footer { justify-content:center; }
+@media(max-width:720px) {
+    .identity { flex-basis:100%; }
+    .overview { gap:8px; font-size:14px; }
+    dd + dd { font-size:12px; }
+    nav { gap:3px; }
+    nav button { font-size:13px; padding:8px; }
+}
+
+.admin h1 { font-size:clamp(28px,4vw,36px); }
+.admin .undo { margin-left:auto; }

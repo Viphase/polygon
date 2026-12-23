@@ -4,7 +4,7 @@
 @inject ProjectService Projects
 @inject ILogger<MyTasks> Logger
 
-<PageTitle>Мои задачи — Polygon</PageTitle>
+<PageTitle>Мои задачи | Polygon</PageTitle>
 <ProfileShell Title="Мои задачи">
     @if (failed)
     {
@@ -24,7 +24,7 @@
     {
         @foreach (var group in Tasks.GroupBy(t => t.Item.Stage == WorkStage.Completed))
         {
-            <h2 class="mt-4">@(group.Key ? "Выполнены" : "Активные") · @group.Count()</h2>
+            <h2 class="mt-4">@(group.Key ? "Выполнены" : "Активные") <small>@group.Count()</small></h2>
             @foreach (var row in group)
             {
                 var item = row.Item;
