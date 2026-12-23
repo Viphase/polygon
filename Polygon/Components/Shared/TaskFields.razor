@@ -14,7 +14,7 @@
         <select class="@(Draft?.Stage ?? Item!.Stage)" @bind:get="@(Draft?.Stage ?? Item!.Stage)" @bind:set="SetStage">
             @foreach (var stage in Enum.GetValues<WorkStage>())
             {
-                <option value="@stage">@TaskRules.StageText(stage)</option>
+                <option value="@stage" disabled="@(stage == WorkStage.Completed && !CanConfirm)">@TaskRules.StageText(stage)</option>
             }
         </select>
     </label>
@@ -39,6 +39,7 @@
 
 @code {
     [Parameter, EditorRequired] public IEnumerable<TeamPerson> People { get; set; } = [];
+    [Parameter] public bool CanConfirm { get; set; }
     [Parameter] public NewTaskInput? Draft { get; set; }
     [Parameter] public TaskInfo? Item { get; set; }
     [Parameter] public EventCallback<WorkStage> StageChanged { get; set; }

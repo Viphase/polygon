@@ -17,6 +17,8 @@ public sealed record ProjectFeedItem
     public required string Description { get; init; }
     public required ProjectStage Stage { get; init; }
     public long OwnerExperience { get; init; }
+    public Guid? CaptainId { get; init; }
+    public bool CanConfirm { get; init; }
     public bool IsOwner { get; init; }
     public required Guid OwnerId { get; init; }
     public string? TeamName { get; init; }
@@ -74,6 +76,8 @@ public sealed class ProjectService(
                 Description = full ? p.Description : p.Description.Substring(0, 240),
                 Stage = p.Stage,
                 OwnerId = p.OwnerId,
+                CaptainId = p.Team == null ? p.OwnerId : p.Team.OwnerId,
+                CanConfirm = viewer != null && (p.Team == null ? p.OwnerId : p.Team.OwnerId) == viewer,
                 IsOwner = p.OwnerId == viewer,
                 OwnerExperience = p.Owner.Experience,
                 OwnerName = p.Owner.DisplayName,
@@ -178,6 +182,7 @@ public sealed class ProjectService(
     {
         await using var db = await dbFactory.CreateDbContextAsync();
         var members = await RequireTaskAccessAsync(db, projectId);
+        if (input.Stage == WorkStage.Completed) await RequireCaptainAsync(db, projectId);
         var task = input.Create(members, DateTime.UtcNow);
         task.ProjectId = projectId;
         db.Tasks.Add(task);
@@ -201,7 +206,9 @@ public sealed class ProjectService(
         var wasInProgress = task.SubmittedAt == null;
         var submitted = !wasInProgress && task.CompletedAt == null && task.SubmittedById == task.AssigneeId;
         var previous = task.AssigneeId;
+        var wasComplete = task.CompletedAt != null;
         change(task, members);
+        if (!wasComplete && task.CompletedAt != null) await RequireCaptainAsync(db, projectId);
         if (previous != task.AssigneeId || task.SubmittedAt == null)
             task.SubmittedById = null;
         if (wasInProgress && task.SubmittedAt != null && task.CompletedAt == null && previous == task.AssigneeId)
@@ -217,6 +224,14 @@ public sealed class ProjectService(
         }
         await db.SaveChangesAsync();
         await transaction.CommitAsync();
+    }
+
+    private async Task RequireCaptainAsync(AppDbContext db, Guid projectId)
+    {
+        var viewer = await account.RequireUserIdAsync();
+        if (!await db.Projects.AnyAsync(p => p.Id == projectId && !p.IsHidden &&
+            (p.Team == null ? p.OwnerId : p.Team.OwnerId) == viewer))
+            throw new ValidationException("Только капитан может подтвердить выполнение задачи.");
     }
 
     private async Task<List<Guid>> RequireTaskAccessAsync(AppDbContext db, Guid projectId)

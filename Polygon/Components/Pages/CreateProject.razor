@@ -56,7 +56,7 @@
         </section>
         <section class="form-panel">
             <h2>Команда и этап</h2>
-            <label>Опубликовать от имени
+            <label>Отправить от имени
                 <InputSelect @bind-Value="input.TeamId" @bind-Value:after="ResetAssignments" disabled="@busy">
                     <option value="">Личный проект</option>
                     @foreach (var team in teams)
@@ -108,7 +108,7 @@
                         <strong>Задача @(i + 1)</strong>
                         <button type="button" @onclick="() => input.Tasks.Remove(draft)">Убрать задачу</button>
                     </div>
-                    <TaskFields Draft="draft" People="Participants" />
+                    <TaskFields CanConfirm="@(input.TeamId == null || teams.Any(t => t.Id == input.TeamId && t.IsOwner))" Draft="draft" People="Participants" />
                 </fieldset>
             }
             <button type="button" class="add-task" disabled="@busy" @onclick="() => input.Tasks.Add(new())">Добавить задачу</button>
@@ -118,7 +118,7 @@
             <p class="validation-message" role="alert">@error</p>
         }
         <button type="submit" class="action" disabled="@(busy || uploading)">
-            @(uploading ? "Обработка обложки…" : busy ? "Сохраняем…" : "Создать проект")
+            @(uploading ? "Обработка обложки…" : busy ? "Отправляем…" : "Отправить на проверку")
         </button>
     </EditForm>
 </section>
@@ -214,7 +214,7 @@
         try
         {
             var result = await Creation.CreateAsync(input);
-            if (result.Succeeded) Navigation.NavigateTo($"/projects/{result.ProjectId}");
+            if (result.Succeeded) Navigation.NavigateTo("/mine");
             else error = result.ErrorMessage;
         }
         catch (UnauthorizedAccessException) { error = "Войдите в аккаунт повторно."; }

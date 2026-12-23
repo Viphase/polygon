@@ -27,7 +27,7 @@ public sealed partial class RewardService
         await using var db = await factory.CreateDbContextAsync();
         await using var tx = await db.Database.BeginTransactionAsync();
         await LockAsync(db);
-        var claim = await db.RewardClaims.SingleOrDefaultAsync(c => c.Id == id) ??
+        var claim = await db.RewardClaims.SingleOrDefaultAsync(c => c.Id == id && c.Kind != RewardKind.Moderation) ??
             throw new ValidationException("Заявка не найдена.");
         await DecideAsync(db, claim, actor, approve, Reason(reason));
         await db.SaveChangesAsync();
@@ -38,7 +38,6 @@ public sealed partial class RewardService
         RewardKind kind = RewardKind.Adjustment, Guid? reverse = null)
     {
         var actor = await AdminAsync();
-        if (actor == id) throw new UnauthorizedAccessException();
         await using var db = await factory.CreateDbContextAsync();
         await using var tx = await db.Database.BeginTransactionAsync();
         await LockAsync(db);
@@ -90,7 +89,7 @@ public sealed partial class RewardService
         var profiles = db.Profiles.AsNoTracking();
         var balance = await profiles.Where(p => p.Id == id)
             .Select(p => new RewardBalance(p.DisplayName, p.Experience, p.Vertices, p.SpendingFrozen)).SingleOrDefaultAsync();
-        var claims = db.RewardClaims.AsNoTracking();
+        var claims = db.RewardClaims.AsNoTracking().Where(c => c.Kind != RewardKind.Moderation);
         var decisions = claims.Where(c => c.Status == status && (id == null || c.RecipientId == id ||
             db.RewardEntries.Any(r => r.ClaimId == c.Id && r.ProfileId == id)));
         var ledger = db.RewardEntries.AsNoTracking();

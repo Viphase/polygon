@@ -32,7 +32,7 @@
     <h2>Мои команды · @teams.Count(t => t.Accepted)</h2>
     @if (!busy && !failed && !teams.Any(t => t.Accepted))
     {
-        <p>Создайте команду или сообщите свой логин её организатору. Приглашение появится здесь.</p>
+        <p>Создайте команду или сообщите свой логин её капитану. Приглашение появится здесь.</p>
     }
     <div class="boards">
         @foreach (var team in teams.Where(t => t.Accepted))
@@ -50,7 +50,8 @@
                         <li>
                             <a href="/profiles/@person.Id"><RankedAvatar Id="person.Id" Experience="person.Experience" />@person.Name · @Rank.From(person.Experience).Name</a>
                             @if (!person.Accepted) { <small>Приглашён</small> }
-                            else if (person.Id == team.OwnerId) { <small>Организатор</small> }
+                            else if (person.Id == team.OwnerId) { <small>Капитан</small> }
+                            else { <small>Участник</small> }
                         </li>
                     }
                 </ul>

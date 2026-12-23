@@ -100,7 +100,7 @@ public sealed class ProjectCreationService(
                 HelpUrl = ProjectText.Optional(input.HelpUrl),
                 CreatedAt = now,
                 UpdatedAt = now,
-                IsHidden = false
+                IsHidden = true
             };
 
             foreach (var member in members)
@@ -111,6 +111,9 @@ public sealed class ProjectCreationService(
                 });
             }
 
+            if (input.Tasks.Any(t => t.Stage == WorkStage.Completed) && input.TeamId is Guid team &&
+                !await db.Teams.AnyAsync(t => t.Id == team && t.OwnerId == ownerId))
+                throw new ValidationException("Только капитан может завершать задачи.");
             foreach (var draft in input.Tasks)
                 project.Tasks.Add(draft.Create(members, now));
 
@@ -118,9 +121,7 @@ public sealed class ProjectCreationService(
             db.Projects.Add(project);
 
             await db.SaveChangesAsync();
-            await RewardService.QueueAsync(db, project.Id, project.Id, ownerId, RewardKind.Publication);
-            if (project.Stage == ProjectStage.Completed)
-                await RewardService.QueueAsync(db, project.Id, project.Id, ownerId, RewardKind.Completion);
+            await RewardService.QueueAsync(db, project.Id, project.Id, ownerId, RewardKind.Moderation);
             await db.SaveChangesAsync();
             await tx.CommitAsync();
 

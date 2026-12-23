@@ -97,7 +97,8 @@ public sealed class AdminService(CurrentAccountService current, IServiceScopeFac
                 .Skip(page * PageSize).Take(PageSize + 1)
                 .Select(f => new ContentRow(f.Id, f.ProjectId, f.Project.Title + " · " + f.Author.DisplayName,
                     f.Body, f.IsHidden, f.Project.IsHidden)).ToListAsync()
-            : await db.Projects.OrderByDescending(p => p.CreatedAt).ThenBy(p => p.Id)
+            : await db.Projects.Where(p => !db.RewardClaims.Any(c => c.ProjectId == p.Id &&
+                c.Kind == RewardKind.Moderation && c.Status != RewardStatus.Granted)).OrderByDescending(p => p.CreatedAt).ThenBy(p => p.Id)
                 .Skip(page * PageSize).Take(PageSize + 1)
                 .Select(p => new ContentRow(p.Id, p.Id, p.Title, p.Owner.DisplayName, p.IsHidden, false)).ToListAsync();
     }
@@ -224,7 +225,8 @@ public sealed class AdminService(CurrentAccountService current, IServiceScopeFac
             AdminAction.PurgeProject => await PurgeProjectAsync(db, id),
             AdminAction.PurgeComment => await PurgeCommentAsync(db, id),
             AdminAction.HideProject or AdminAction.RestoreProject => await db.Projects
-                .Where(p => p.Id == id && p.IsHidden != hide).ExecuteUpdateAsync(s => s.SetProperty(p => p.IsHidden, hide)),
+                .Where(p => p.Id == id && p.IsHidden != hide && !db.RewardClaims.Any(c =>
+                    c.ProjectId == id && c.Kind == RewardKind.Moderation && c.Status != RewardStatus.Granted)).ExecuteUpdateAsync(s => s.SetProperty(p => p.IsHidden, hide)),
             AdminAction.HideComment or AdminAction.RestoreComment => await db.Feedbacks
                 .Where(f => f.Id == id && f.IsHidden != hide).ExecuteUpdateAsync(s => s.SetProperty(f => f.IsHidden, hide)),
             _ => throw new InvalidOperationException()
