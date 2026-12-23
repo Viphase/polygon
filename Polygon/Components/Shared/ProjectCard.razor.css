@@ -63,6 +63,17 @@ p { color: var(--secondary); font-size: 14px; line-height: 1.55; -webkit-line-cl
 .edit-project { padding:0 12px; }
 .edit-project ::deep svg { width:18px; height:18px; }
 .edit-project:hover { color:var(--accent); }
+@media(min-width:1101px) {
+    .row-work .byline {
+        display:grid;
+        grid-template-columns:158px 50px 68px var(--edit-column,);
+        grid-auto-flow:column;
+        font-variant-numeric:tabular-nums;
+    }
+    .row-work .author { margin:0; }
+    .row-work .comments { justify-content:center; }
+    .row-work .edit-project { justify-self:end; }
+}
 @media(max-width:1100px) {
     .row-work { display:block; }
     .row-work .byline { margin-top:12px; }

@@ -183,12 +183,20 @@ Check(await db.RewardEntries.AnyAsync(e => e.ActorId == admin.Id && e.ProfileId 
 await Denied(() => rewards.AdjustAsync(owner.Id,Guid.NewGuid(),0,-999,"Долг"));
 var op = Guid.NewGuid();
 await Task.WhenAll(Enumerable.Range(0,3).Select(_ => rewards.AdjustAsync(owner.Id,op,100,50,"Поправка")));
-await rewards.AdjustAsync(owner.Id,Guid.NewGuid(),0,0,"Отмена",RewardKind.Reversal,op);
+var change = (await moderation.HistoryAsync(0)).Single(r => r.Entry.Id == op);
+Check(change.RewardUndo == RewardKind.Reversal, "journal links the adjustment");
+await rewards.AdjustAsync(owner.Id,Guid.NewGuid(),0,0,"Отмена",change.RewardUndo!.Value,op);
+Check((await moderation.HistoryAsync(0)).Single(r => r.Entry.Id == op).RewardUndo == null, "no duplicate reversal");
 await Denied(() => rewards.AdjustAsync(owner.Id,Guid.NewGuid(),0,0,"Повтор",RewardKind.Reversal,op));
 await rewards.AdjustAsync(owner.Id,Guid.NewGuid(),0,0,"Проверка",RewardKind.Freeze);
 var report = await rewards.ReportAsync(owner.Id,RewardStatus.Granted,0,null,null,null,null);
 Check(report.Balance is { Experience:320, Vertices:155, Frozen:true }, "balance");
 Check(await db.RewardEntries.Where(e => e.ProfileId == member.Id).SumAsync(e => e.Experience) == 230,"member");
+var freeze = (await moderation.HistoryAsync(0)).First(r => r.Entry.Action == "Freeze");
+Check(freeze.RewardUndo == RewardKind.Unfreeze, "unfreeze from journal");
+await rewards.AdjustAsync(owner.Id,Guid.NewGuid(),0,0,"Отмена",RewardKind.Unfreeze,freeze.Entry.Id);
+await rewards.AdjustAsync(owner.Id,Guid.NewGuid(),0,0,"Повтор",RewardKind.Freeze);
+await Denied(() => rewards.AdjustAsync(owner.Id,Guid.NewGuid(),0,0,"Устарело",RewardKind.Unfreeze,freeze.Entry.Id));
 var worker = sp.GetRequiredService<SupportRewards>();
 for (int i = 0; i < 5; i++)
 {
@@ -291,6 +299,20 @@ Check(audit.Any(e => e.Entry.Action == "TeamDeleted" && e.Entry.Detail == "Studi
     && audit.Any(e => e.Entry.Action == "TaskStageChanged" && e.Entry.TargetId == jobId)
     && audit.Any(e => e.Entry.Action == "CommentAdded" && e.Entry.TargetId == comment)
     && audit.Any(e => e.Entry.Action == "BalanceChanged" && e.Entry.TargetId == owner.Id), "user and reward events");
+var deletion = audit.Single(e => e.Entry.Action == "TeamDeleted" && e.Entry.TargetId == team);
+Check(deletion.Undo == AdminAction.RestoreTeam, "can recover a dissolved team");
+state.User = await sign.CreateUserPrincipalAsync(member);
+await Denied(() => moderation.RestoreTeamAsync(deletion.Entry.Id));
+state.User = await sign.CreateUserPrincipalAsync(admin);
+await moderation.RestoreTeamAsync(deletion.Entry.Id);
+Check(await db.TeamMembers.CountAsync(m => m.TeamId == team && m.Accepted) == 2 &&
+    await db.TeamMembers.AnyAsync(m => m.TeamId == team && !m.Accepted && m.ProfileId == helper.Id) &&
+    await db.Projects.AnyAsync(p => p.Id == own && p.TeamId == team) &&
+    !await db.TeamRecoveries.AnyAsync(r => r.Id == deletion.Entry.Id), "recover team, invitations and projects");
+try { await moderation.RestoreTeamAsync(deletion.Entry.Id); throw new Exception("Repeated team restore"); }
+catch (ContentChangedException) { }
+var oldTeamEvent = (await moderation.HistoryAsync(0, 300)).Single(e => e.Entry.Id == deletion.Entry.Id);
+Check(oldTeamEvent.Undo == null && oldTeamEvent.State == "Восстановлена", "team restoration status");
 Console.WriteLine("PASS activity journal and authorization");
 Console.WriteLine("PASS edit project, blog, team removal, live balance");
 Console.WriteLine("PASS migration, ranks, privacy, authorization, concurrency, limits, task, project, ledger");

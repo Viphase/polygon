@@ -49,11 +49,22 @@ public sealed class TeamService(IDbContextFactory<AppDbContext> factory, Current
         var name = await db.Teams.Where(t => t.Id == teamId && t.OwnerId == viewer)
             .Select(t => t.Name).SingleOrDefaultAsync() ?? throw new UnauthorizedAccessException();
 
+        var members = await db.TeamMembers.Where(m => m.TeamId == teamId)
+            .Select(m => new { m.ProfileId, m.Accepted }).ToListAsync();
+        var deletion = Guid.NewGuid();
+        db.TeamRecoveries.Add(new TeamRecovery
+        {
+            Id = deletion,
+            Members = members.Where(m => m.Accepted).Select(m => m.ProfileId).ToArray(),
+            Invitations = members.Where(m => !m.Accepted).Select(m => m.ProfileId).ToArray(),
+            Projects = await db.Projects.Where(p => p.TeamId == teamId).Select(p => p.Id).ToArrayAsync()
+        });
+
         // Project membership and task assignments survive dissolution, including pending projects.
         await db.Projects.Where(p => p.TeamId == teamId)
             .ExecuteUpdateAsync(set => set.SetProperty(p => p.TeamId, (Guid?)null));
         await db.Teams.Where(t => t.Id == teamId).ExecuteDeleteAsync();
-        db.Record(viewer, teamId, ActivityKind.TeamDeleted, detail: name);
+        db.Record(viewer, teamId, ActivityKind.TeamDeleted, detail: name, eventId: deletion);
         await db.SaveChangesAsync();
         await tx.CommitAsync();
     }

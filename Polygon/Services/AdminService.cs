@@ -13,14 +13,15 @@ public enum AdminAction
 {
     Block, Unblock, DeleteAccount, RestoreAccount,
     HideProject, RestoreProject, HideComment, RestoreComment, EditProject, GrantAdmin,
-    PurgeProject, PurgeComment, PurgeAccount
+    PurgeProject, PurgeComment, PurgeAccount, RestoreTeam
 }
 
 public record AccountRow(Guid Id, string Login, string Name, bool Blocked, bool Deleted, bool Admin, bool Self);
 public record ContentRow(Guid Id, Guid ProjectId, string Title, string Body, bool Hidden, bool ParentHidden,
     Guid AuthorId, string Author, string? Login = null);
 public record AdminSummary(int Users, int Blocked, int Deleted, int Projects, int HiddenProjects, int Comments, int HiddenComments);
-public record AuditRow(AdminEvent Entry, string Actor, string Target, AdminAction? Undo);
+public record AuditRow(AdminEvent Entry, string Actor, string Target, AdminAction? Undo,
+    RewardKind? RewardUndo, string State);
 
 public sealed class AdminService(CurrentAccountService current, IServiceScopeFactory scopes,
     IDbContextFactory<AppDbContext> factory)
@@ -130,15 +131,46 @@ public sealed class AdminService(CurrentAccountService current, IServiceScopeFac
             .ToDictionaryAsync(f => f.Id, f => f.Text);
         string Target(Guid id) => names.GetValueOrDefault(id) is string login ? "@" + login
             : titles.GetValueOrDefault(id) ?? comments.GetValueOrDefault(id) ?? id.ToString();
-        var latest = recent.Where(e => Enum.TryParse<AdminAction>(e.Action, out _))
+        var deleted = entries.Where(e => e.Action == nameof(ActivityKind.TeamDeleted)).Select(e => e.Id).ToArray();
+        var recoverable = await db.TeamRecoveries.Where(r => deleted.Contains(r.Id)).Select(r => r.Id).ToHashSetAsync();
+        var ledgerIds = entries.Where(e => e.Action is nameof(ActivityKind.BalanceChanged)
+                or nameof(ActivityKind.RewardGranted) or nameof(ActivityKind.Freeze) or nameof(ActivityKind.Unfreeze))
+            .Select(e => e.Id).ToArray();
+        var operations = await db.RewardEntries.Where(e => ledgerIds.Contains(e.Id)
+                && db.Profiles.Any(p => p.Id == e.ProfileId))
+            .Select(e => new { e.Id, e.ProfileId, e.Kind,
+                Reversed = db.RewardEntries.Any(r => r.ReversesId == e.Id) })
+            .ToDictionaryAsync(e => e.Id);
+        var freezes = recent.Where(e => e.Action is nameof(ActivityKind.Freeze) or nameof(ActivityKind.Unfreeze))
+            .DistinctBy(e => e.TargetId).Select(e => e.Id).ToHashSet();
+        RewardKind? RewardUndo(AdminEvent e)
+        {
+            if (!operations.TryGetValue(e.Id, out var op) || op.ProfileId != e.TargetId || op.Reversed) return null;
+            return op.Kind switch
+            {
+                RewardKind.Freeze => freezes.Contains(e.Id) ? RewardKind.Unfreeze : null,
+                RewardKind.Unfreeze => freezes.Contains(e.Id) ? RewardKind.Freeze : null,
+                _ => RewardKind.Reversal
+            };
+        }
+        var restoredTeams = recent.Where(e => e.Action == nameof(ActivityKind.TeamRestored))
+            .Select(e => e.TargetId).ToHashSet();
+        var latest = recent.Where(e => ModerationActions.Contains(e.Action))
             .DistinctBy(e => e.TargetId).Select(e => e.Id).ToHashSet();
         return entries.Select(e => new AuditRow(e, e.ActorId is Guid actor
             ? names.GetValueOrDefault(actor) ?? "Удалённый аккаунт"
             : e.Action == nameof(AdminAction.GrantAdmin) ? "Консоль сервера" : "Система",
             e.ProjectId.HasValue || e.Detail == null || names.ContainsKey(e.TargetId)
                 ? Target(e.ProjectId ?? e.TargetId) : "",
-            latest.Contains(e.Id) ? Inverse(e.Action) : null)).ToList();
+            recoverable.Contains(e.Id) ? AdminAction.RestoreTeam : latest.Contains(e.Id) ? Inverse(e.Action) : null, RewardUndo(e),
+            e.Action == nameof(ActivityKind.TeamDeleted) && restoredTeams.Contains(e.TargetId) ? "Восстановлена" :
+            operations.GetValueOrDefault(e.Id)?.Reversed == true ? "Уже отменено" :
+            Inverse(e.Action) != null || operations.ContainsKey(e.Id) ? "Есть более новое действие" :
+            "Без отмены")).ToList();
     }
+
+    private static readonly string[] ModerationActions = [..Enum.GetNames<AdminAction>(),
+        nameof(ActivityKind.CommentAdded), nameof(ActivityKind.HelpResponse), nameof(ActivityKind.ProjectPublished)];
 
     private static AdminAction? Inverse(string action) => action switch
     {
@@ -147,16 +179,15 @@ public sealed class AdminService(CurrentAccountService current, IServiceScopeFac
         nameof(AdminAction.DeleteAccount) => AdminAction.RestoreAccount,
         nameof(AdminAction.RestoreAccount) => AdminAction.DeleteAccount,
         nameof(AdminAction.HideProject) => AdminAction.RestoreProject,
-        nameof(AdminAction.RestoreProject) => AdminAction.HideProject,
+        nameof(ActivityKind.ProjectPublished) or nameof(AdminAction.RestoreProject) => AdminAction.HideProject,
         nameof(AdminAction.HideComment) => AdminAction.RestoreComment,
-        nameof(AdminAction.RestoreComment) => AdminAction.HideComment,
+        nameof(ActivityKind.CommentAdded) or nameof(ActivityKind.HelpResponse) or nameof(AdminAction.RestoreComment) => AdminAction.HideComment,
         _ => null
     };
 
     private static async Task CheckUndoAsync(DbSet<AdminEvent> events, Guid target, Guid expected, AdminAction action)
     {
-        var actions = Enum.GetNames<AdminAction>();
-        var last = await events.Where(e => e.TargetId == target && actions.Contains(e.Action))
+        var last = await events.Where(e => e.TargetId == target && ModerationActions.Contains(e.Action))
             .OrderByDescending(e => e.CreatedAt).ThenBy(e => e.Id).FirstOrDefaultAsync();
         if (last == null || last.Id != expected || Inverse(last.Action) != action)
             throw new ContentChangedException();
@@ -256,6 +287,41 @@ public sealed class AdminService(CurrentAccountService current, IServiceScopeFac
 
     private static AdminEvent Entry(Guid actor, Guid id, AdminAction action) =>
         new() { ActorId = actor, TargetId = id, Action = action.ToString() };
+
+    public async Task RestoreTeamAsync(Guid eventId)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var auth = scope.ServiceProvider.GetRequiredService<AuthDbContext>();
+        var actor = await AuthorizeAsync(auth);
+        await using var db = await factory.CreateDbContextAsync();
+        await using var tx = await db.Database.BeginTransactionAsync();
+        var deletion = await db.ContentEvents.SingleOrDefaultAsync(e => e.Id == eventId &&
+            e.Action == nameof(ActivityKind.TeamDeleted));
+        var data = await db.TeamRecoveries.SingleOrDefaultAsync(r => r.Id == eventId);
+        if (deletion?.ActorId is not Guid owner || deletion.Detail == null || data == null ||
+            !data.Members.Contains(owner) ||
+            await db.TeamRecoveries.Where(r => r.Id == eventId).ExecuteDeleteAsync() != 1)
+            throw new ContentChangedException();
+
+        var people = data.Members.Concat(data.Invitations).ToArray();
+        if (await auth.Users.CountAsync(u => people.Contains(u.Id) && !u.IsDeleted) != people.Length ||
+            await db.Profiles.CountAsync(p => people.Contains(p.Id)) != people.Length)
+            throw new ValidationException("Часть участников или приглашённых больше недоступна.");
+
+        var id = deletion.TargetId;
+        db.Teams.Add(new Team
+        {
+            Id = id, OwnerId = owner, Name = deletion.Detail,
+            Members = people.Select(person => new TeamMember
+                { ProfileId = person, Accepted = data.Members.Contains(person) }).ToList()
+        });
+        db.Record(actor, id, ActivityKind.TeamRestored, detail: deletion.Detail);
+        await db.SaveChangesAsync();
+        if (await db.Projects.Where(p => data.Projects.Contains(p.Id) && p.TeamId == null)
+                .ExecuteUpdateAsync(set => set.SetProperty(p => p.TeamId, id)) != data.Projects.Length)
+            throw new ValidationException("Один из проектов удалён или уже связан с другой командой.");
+        await tx.CommitAsync();
+    }
 
     public async Task ChangeContentAsync(Guid id, AdminAction action, Guid? undo = null)
     {

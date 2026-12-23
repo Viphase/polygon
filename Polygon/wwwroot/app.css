@@ -147,6 +147,8 @@ label :is(input:not([type=checkbox]), textarea, select), .account-input-wrap { m
     background:color-mix(in srgb,var(--accent) 6%,var(--paper));
     border-color:color-mix(in srgb,var(--accent) 21%,var(--line));
 }
+/* Reserve the same trailing column for every project in a mixed list. */
+:has(> .row-work .edit-project) > .row-work { --edit-column:184px; }
 .counted { display:flex; align-items:baseline; gap:.45em; }
 .counted > span { font-size:.9em; color:var(--muted); font-weight:650; font-variant-numeric:tabular-nums; }
 /* Shared text links. Button fills and the keyboard focus ring are independent. */

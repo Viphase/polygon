@@ -18,3 +18,12 @@ public class TeamMember
     public Profile Profile { get; set; } = null!;
     public bool Accepted { get; set; }
 }
+
+// Keyed by the deletion event. Consumed on successful restoration.
+public sealed class TeamRecovery
+{
+    public Guid Id { get; set; }
+    public Guid[] Members { get; set; } = [];
+    public Guid[] Invitations { get; set; } = [];
+    public Guid[] Projects { get; set; } = [];
+}

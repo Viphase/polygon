@@ -5,7 +5,7 @@ nav button:hover { color:var(--accent); }
 nav button[aria-pressed=true] { color:var(--accent); }
 input { flex:1; min-width:0; border:1px solid var(--line); background:var(--paper); color:var(--ink); border-radius:var(--control-radius); padding:9px 11px; }
 article,.buttons,.identity { display:flex; gap:8px 14px; align-items:center; flex-wrap:wrap; }
-article { border-top:1px solid var(--line); padding:14px 0; font-size:14px; }
+article { padding:14px 18px; font-size:14px; }
 .identity { flex:1 1 270px; min-width:0; }
 .identity p { width:100%; margin:0; white-space:pre-wrap; }
 article ::deep .moderation { margin:0; gap:10px; }
@@ -25,14 +25,34 @@ footer { justify-content:center; }
 }
 
 .admin h1 { font-size:clamp(28px,4vw,36px); }
-admin-list { display:block; }
+admin-list { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; }
 .admin .back { font-weight:700; color:var(--ink); }
 .admin .back:is(:hover,:focus-visible) { color:var(--accent); }
-.admin .undo { margin-left:auto; }
-
-.event { gap:6px 16px; }
-.event-body,.event-meta { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 12px; min-width:0; }
-.event-body { flex:1 1 420px; }
+.event {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) 400px 166px;
+    gap:10px 16px;
+}
+.event-body { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 12px; min-width:0; }
 .event-body span { color:var(--secondary); }
-.event-meta { flex:1 1 320px; }
-@media(max-width:900px) { .event-meta { flex-basis:100%; } }
+.event-meta {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) 166px 94px;
+    gap:8px;
+    align-items:center;
+    font-variant-numeric:tabular-nums;
+}
+.event-meta small { font-size:13px; }
+.event-state { text-align:center; }
+@media(max-width:960px) {
+    .event { grid-template-columns:minmax(0,1fr) 166px; }
+    .event-meta { grid-row:2; grid-column:1; }
+    .event > :last-child { grid-column:2; grid-row:1/3; }
+}
+@media(max-width:660px) {
+    article { padding:14px; }
+    .event { grid-template-columns:minmax(0,1fr); }
+    .event-meta { grid-template-columns:minmax(0,1fr) 92px; gap:2px 6px; }
+    .event-meta small:nth-child(2) { grid-row:2; grid-column:1/-1; }
+    .event > :last-child { grid-column:1; grid-row:auto; justify-self:start; }
+}

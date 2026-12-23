@@ -5,7 +5,7 @@ namespace Polygon.Services;
 internal enum ActivityKind
 {
     AccountCreated, NameChanged, AvatarChanged, AvatarRemoved, PasswordChanged,
-    TeamCreated, TeamDeleted, InvitationSent, InvitationAccepted, InvitationDeclined,
+    TeamCreated, TeamDeleted, TeamRestored, InvitationSent, InvitationAccepted, InvitationDeclined,
     ProjectSubmitted, ProjectPublished, ProjectDeclined, ProjectEdited, StageChanged, TrailerChanged,
     TaskAdded, PriorityChanged, AssigneeChanged, TaskStageChanged,
     HelpOpened, HelpChanged, HelpClosed, HelpResponse, CommentAdded,
@@ -17,10 +17,10 @@ internal static class ActivityJournal
 {
     // Only metadata goes into the journal. Never copy a deleted post, credential or link.
     public static void Record(this AppDbContext db, Guid? actor, Guid target, ActivityKind kind,
-        Guid? projectId = null, string? detail = null) =>
+        Guid? projectId = null, string? detail = null, Guid? eventId = null) =>
         db.ContentEvents.Add(new AdminEvent
         {
-            ActorId = actor, TargetId = target, Action = kind.ToString(), ProjectId = projectId, Detail = detail
+            Id = eventId ?? Guid.NewGuid(), ActorId = actor, TargetId = target, Action = kind.ToString(), ProjectId = projectId, Detail = detail
         });
 
     public static string Caption(string action)
@@ -50,6 +50,7 @@ internal static class ActivityJournal
             ActivityKind.AvatarRemoved => "Удалена фотография",
             ActivityKind.PasswordChanged => "Изменён пароль",
             ActivityKind.TeamCreated => "Создана команда",
+            ActivityKind.TeamRestored => "Команда восстановлена",
             ActivityKind.TeamDeleted => "Удалена команда",
             ActivityKind.InvitationSent => "Отправлено приглашение",
             ActivityKind.InvitationAccepted => "Принято приглашение",

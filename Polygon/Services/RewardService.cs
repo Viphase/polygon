@@ -156,7 +156,8 @@ public sealed partial class RewardService(IDbContextFactory<AppDbContext> factor
         };
         var detail = entry.Kind is RewardKind.Freeze or RewardKind.Unfreeze ? null :
             $"{RewardRules.Label(entry.Kind)}, {entry.Experience:+0;-0;0} XP, {entry.Vertices:+0;-0;0} V";
-        db.Record(entry.ActorId, profile.Id, activity, detail: detail);
+        // One journal event per ledger row. Older events have no reliable ledger link.
+        db.Record(entry.ActorId, profile.Id, activity, detail: detail, eventId: entry.Id);
     }
 
     internal async Task CheckSupportAsync(AppDbContext db, AuthDbContext auth, Guid projectId)

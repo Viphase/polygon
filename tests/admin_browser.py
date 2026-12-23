@@ -300,7 +300,7 @@ def check_rewards(student, admin):
     click("Корректировать")
     admin.get_by_label("Основание", exact=True).fill("Проверка прогресса")
     click("Подтвердить")
-    expect(admin.locator("fieldset article h2").first).to_contain_text("220 XP")
+    expect(admin.locator("fieldset .balances strong").first).to_contain_text("220 XP")
     student.goto("/account/settings")
     path = student.locator(".avatar-editor .ranked img").get_attribute("src").removesuffix("/avatar")
     admin.goto(path)

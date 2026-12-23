@@ -66,6 +66,14 @@ public sealed partial class RewardService
                 break;
             case RewardKind.Freeze:
             case RewardKind.Unfreeze:
+                if (reverse.HasValue)
+                {
+                    var last = await db.RewardEntries.Where(e => e.ProfileId == id &&
+                            (e.Kind == RewardKind.Freeze || e.Kind == RewardKind.Unfreeze))
+                        .OrderByDescending(e => e.CreatedAt).ThenBy(e => e.Id).FirstOrDefaultAsync();
+                    if (last == null || last.Id != reverse || last.Kind == kind)
+                        throw new ValidationException("Состояние счёта уже изменено.");
+                }
                 if (profile.SpendingFrozen == (kind == RewardKind.Freeze))
                     throw new ValidationException("Состояние счёта уже изменено.");
                 profile.SpendingFrozen = kind == RewardKind.Freeze;

@@ -9,6 +9,7 @@ public class AppDbContext(
 {
     public DbSet<RewardClaim> RewardClaims => Set<RewardClaim>();
     public DbSet<RewardEntry> RewardEntries => Set<RewardEntry>();
+    public DbSet<TeamRecovery> TeamRecoveries => Set<TeamRecovery>();
     public DbSet<Team> Teams => Set<Team>();
     public DbSet<TeamMember> TeamMembers => Set<TeamMember>();
     public DbSet<AdminEvent> ContentEvents => Set<AdminEvent>();

@@ -897,6 +897,34 @@ namespace Polygon.Data.Migrations.Main
                     b.ToTable("team_members", (string)null);
                 });
 
+            modelBuilder.Entity("Polygon.Data.TeamRecovery", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.PrimitiveCollection<Guid[]>("Invitations")
+                        .IsRequired()
+                        .HasColumnType("uuid[]")
+                        .HasColumnName("invitations");
+
+                    b.PrimitiveCollection<Guid[]>("Members")
+                        .IsRequired()
+                        .HasColumnType("uuid[]")
+                        .HasColumnName("members");
+
+                    b.PrimitiveCollection<Guid[]>("Projects")
+                        .IsRequired()
+                        .HasColumnType("uuid[]")
+                        .HasColumnName("projects");
+
+                    b.HasKey("Id")
+                        .HasName("pk_team_recoveries");
+
+                    b.ToTable("team_recoveries", (string)null);
+                });
+
             modelBuilder.Entity("Polygon.Data.Feedback", b =>
                 {
                     b.HasOne("Polygon.Data.Profile", "Author")

@@ -8,11 +8,11 @@
     @if (report is { } data)
     {
         <div class="economy">
-            <aside>
-                <h2>Сводка</h2>
+            <aside class="panel">
+                <h2>Весь Polygon</h2>
                 <dl>
-                    <dt>Вертексы</dt><dd>@data.Vertices</dd>
-                    <dt>Опыт</dt><dd>@data.Experience XP</dd>
+                    <dt>Вертексы</dt><dd>@Number(data.Vertices)</dd>
+                    <dt>Опыт</dt><dd>@Number(data.Experience) XP</dd>
                     <dt>На проверке</dt><dd>@data.Pending</dd>
                     <dt>Сработал лимит</dt><dd>@data.Limited</dd>
                 </dl>
@@ -51,21 +51,28 @@
             <section>
                 @if (user.HasValue)
                 {
-                    <article>
-                        <button class="secondary" @onclick="() => Select(null)">Все пользователи</button>
+                    <article class="panel special balance-card">
+                        <header>
+                            <h2>@(data.Balance?.Name ?? "Профиль удалён")</h2>
+                            <button class="person" @onclick="() => UserChanged.InvokeAsync(null)">Все пользователи</button>
+                        </header>
                         @if (data.Balance is { } b)
                         {
-                            <h2>@b.Name, @b.Experience XP / @b.Vertices V</h2>
+                            <div class="balances">
+                                <label>Опыт <strong>@Number(b.Experience) XP</strong>
+                                    <input aria-label="Изменение XP" type="number" placeholder="Изменение XP" @bind="xp" @bind:event="oninput" />
+                                </label>
+                                <label>Вертексы <strong>@Number(b.Vertices) V</strong>
+                                    <input aria-label="Изменение V" type="number" placeholder="Изменение V" @bind="vertices" @bind:event="oninput" />
+                                </label>
+                            </div>
                             <div class="line">
-                                <label>Изменение XP <input type="number" @bind="xp" /></label>
-                                <label>Изменение V <input type="number" @bind="vertices" /></label>
-                                <button class="secondary" @onclick="() => Prepare(RewardKind.Adjustment)">Корректировать</button>
+                                <button class="action" disabled="@((xp ?? 0) == 0 && (vertices ?? 0) == 0)" @onclick="() => Prepare(RewardKind.Adjustment)">Корректировать</button>
                                 <button class="secondary" @onclick="() => Prepare(b.Frozen ? RewardKind.Unfreeze : RewardKind.Freeze)">
                                     @(b.Frozen ? "Разморозить расходы" : "Заморозить расходы")
                                 </button>
                             </div>
                         }
-                        else { <p>Профиль удалён</p> }
                     </article>
                 }
                 @if (pending != null)
@@ -92,7 +99,7 @@
                     <button class="secondary" aria-pressed="@(!history ? "true" : "false")" @onclick="() => Tab(false)">Заявки на награды</button>
                     <button class="secondary" aria-pressed="@(history ? "true" : "false")" @onclick="() => Tab(true)">История операций</button>
                 </div>
-                <div class="filters">
+                <div class="filters @(history ? "history" : "")">
                     @if (!history)
                     {
                         <label>Статус<select aria-label="Статус" @bind="status">
@@ -116,12 +123,12 @@
                 </details>
                 @if (history)
                 {
-                    <p>Начислено по фильтру <strong>@data.EarnedXp XP / @data.EarnedVertices V</strong></p>
+                    <p>Итого по фильтру <strong>@Number(data.EarnedXp) XP / @Number(data.EarnedVertices) V</strong></p>
                     @foreach (var row in data.Entries.Take(limit))
                     {
                         var e = row.Entry;
-                        <article @key="e.Id">
-                            <button class="person" @onclick="() => Select(e.ProfileId)">@(row.Name ?? "Удалённый профиль")</button>
+                        <article class="panel" @key="e.Id">
+                            <button class="person" @onclick="() => UserChanged.InvokeAsync(e.ProfileId)">@(row.Name ?? "Удалённый профиль")</button>
                             <strong>@RewardRules.Label(e.Kind)  @e.Experience XP / @e.Vertices V</strong>
                             <p>@e.Reason</p>
                             <small>@e.CreatedAt.ToString("dd.MM.yyyy HH:mm") UTC</small>
@@ -139,9 +146,9 @@
                     @foreach (var row in data.Decisions.Take(limit))
                     {
                         var c = row.Claim;
-                        <article @key="c.Id">
+                        <article class="panel" @key="c.Id">
                             <strong>@RewardRules.Label(c.Kind)</strong> <span class="status">@Status(c.Status)</span>
-                            <button class="person" @onclick="() => Select(c.RecipientId)">@(row.Name ?? "Удалённый профиль")</button>
+                            <button class="person" @onclick="() => UserChanged.InvokeAsync(c.RecipientId)">@(row.Name ?? "Удалённый профиль")</button>
                             @if (row.Title != null) { <a href="/projects/@c.ProjectId">@row.Title</a> }
                             else { <span>Проект недоступен</span> }
                             @if (row.Text != null) { <p>@row.Text</p> }
@@ -174,7 +181,9 @@
     private RewardReport? report;
     private RewardStatus status;
     private RewardKind? kind;
-    private long xp, vertices;
+    [Parameter] public EventCallback<Guid?> UserChanged { get; set; }
+    private static string Number(long value) => value.ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("ru-RU"));
+    private long? xp, vertices;
     private string actor = "", project = "", reason = "";
     private string? pending, subject, error;
     private DateTime? since;
@@ -197,7 +206,7 @@
         return Move(0);
     }
     private Task Tab(bool value) { history = value; kind = null; return Move(0); }
-    private Task Select(Guid? id) { user = id; xp = vertices = 0; return Tab(id.HasValue); }
+    private Task Select(Guid? id) { user = id; xp = vertices = null; return Tab(id.HasValue); }
     private Task Move(int index) { limit = Math.Max(20, index); Cancel(); return Reload(); }
     private void Cancel() { action = null; pending = subject = error = notice = null; reason = ""; }
     private void Review(ClaimRow row, bool accept)
@@ -216,8 +225,8 @@
     {
         Cancel();
         if (report?.Balance is not { } b || user is not Guid target) return;
-        var dx = original != null ? -original.Experience : operation == RewardKind.Adjustment ? xp : 0;
-        var dv = original != null ? -original.Vertices : operation == RewardKind.Adjustment ? vertices : 0;
+        var dx = original != null ? -original.Experience : operation == RewardKind.Adjustment ? xp ?? 0 : 0;
+        var dv = original != null ? -original.Vertices : operation == RewardKind.Adjustment ? vertices ?? 0 : 0;
         var key = Guid.NewGuid();
         pending = $"{RewardRules.Label(operation)}, {b.Name} → {(decimal)b.Experience+dx} XP / {(decimal)b.Vertices+dv} V";
         action = () => Service.AdjustAsync(target, key, dx, dv, reason, operation, original?.Id);
@@ -244,7 +253,7 @@
                 var result = notice ?? "Операция проведена.";
                 Cancel();
                 notice = result;
-                xp = vertices = 0;
+                xp = vertices = null;
             }
             report = await Service.ReportAsync(user, status, 0, kind, Parse(actor),
                 since.HasValue ? DateTime.SpecifyKind(since.Value, DateTimeKind.Utc) : null, Parse(project), limit);
