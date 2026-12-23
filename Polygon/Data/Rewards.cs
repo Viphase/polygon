@@ -3,7 +3,7 @@ namespace Polygon.Data;
 public enum RewardKind
 {
     Publication, Update, Completion, Task, Feedback, Bug, Testing,
-    Support5, Support10, Support25, Support50, Adjustment, Reversal, Freeze, Unfreeze
+    Support5, Support10, Support25, Support50, Adjustment, Reversal, Freeze, Unfreeze, Moderation
 }
 
 public enum RewardStatus { Pending, Granted, Rejected, Reversed }

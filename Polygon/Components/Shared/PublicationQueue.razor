@@ -1,0 +1,93 @@
+@inject RewardService Rewards
+@inject CurrentAccountService Account
+@inject ILogger<PublicationQueue> Logger
+
+@if (error != null)
+{
+    <p role="alert">@error</p>
+    <button class="secondary" @onclick="Load">Обновить</button>
+}
+@if (rows.Count > 0 || Moderate || page > 0)
+{
+    <section class="queue">
+        <h2>@(Moderate ? "Проверка проектов" : "Заявки на публикацию")</h2>
+        @if (rows.Count == 0 && !busy) { <p>Нет проектов на проверке.</p> }
+        @foreach (var row in rows.Take(10))
+        {
+            <article @key="row.Id">
+                <small>@row.Author · @ProjectStageText.Get(row.Stage)</small>
+                <h3>@row.Title</h3>
+                @if (Moderate)
+                {
+                    <p>@row.Description</p>
+                    @if (row.Help != null) { <p>Запрос помощи · @row.Help</p> }
+                    @foreach (var link in new[] { row.Website, row.Trailer, row.Survey })
+                    {
+                        @if (link != null) { <a href="@link" target="_blank" rel="noopener noreferrer">@link ↗</a> }
+                    }
+                    @if (row.HasCover)
+                    {
+                        <button class="secondary" disabled="@busy" @onclick="() => Show(row.Id)">Показать обложку</button>
+                        @if (previewId == row.Id) { <img src="@preview" alt="Обложка проекта" /> }
+                    }
+                    <div>
+                        <button class="action" disabled="@busy" @onclick="() => Decide(row.Id, true)">Опубликовать</button>
+                        <button class="secondary" disabled="@busy" @onclick="() => Reject(row.Id)">Отклонить</button>
+                    </div>
+                    @if (rejectId == row.Id)
+                    {
+                        <input aria-label="Причина отказа" maxlength="300" placeholder="Причина отказа" @bind="reason" />
+                        <button class="secondary" disabled="@busy" @onclick="() => Decide(row.Id, false)">Подтвердить отказ</button>
+                    }
+                }
+                else
+                {
+                    <p>@(row.Status == RewardStatus.Pending ? "На проверке" : $"Отклонено · {row.Reason}")</p>
+                }
+            </article>
+        }
+        @if (page > 0) { <button class="secondary" disabled="@busy" @onclick="() => Move(-1)">Назад</button> }
+        @if (rows.Count > 10) { <button class="secondary" disabled="@busy" @onclick="() => Move(1)">Далее</button> }
+    </section>
+}
+@code {
+    [Parameter] public bool Moderate { get; set; }
+    private List<Submission> rows = [];
+    private bool busy;
+    private int page;
+    private string? error, preview;
+    private Guid? previewId, rejectId;
+    private string reason = "";
+    protected override async Task OnInitializedAsync()
+    {
+        if (Moderate || await Account.GetUserIdAsync() != null) await Load();
+    }
+    private void Reject(Guid id) { rejectId = id; reason = ""; }
+    private Task Move(int delta) { page += delta; return Load(); }
+    private Task Load() => Run(null);
+    private Task Decide(Guid id, bool approve) => Run(() => Rewards.ModerateAsync(id, approve, reason));
+    private Task Show(Guid id) => Run(async () => { preview = await Rewards.ReviewCoverAsync(id); previewId = id; }, false);
+    private async Task Run(Func<Task>? operation, bool refresh = true)
+    {
+        if (busy) return;
+        busy = true;
+        error = null;
+        try
+        {
+            if (operation != null) await operation();
+            if (refresh)
+            {
+                previewId = rejectId = null;
+                preview = null;
+                rows = await Rewards.SubmissionsAsync(Moderate, page);
+            }
+        }
+        catch (System.ComponentModel.DataAnnotations.ValidationException ex) { error = ex.Message; }
+        catch (Exception ex)
+        {
+            Logger.LogWarning("Publication review unavailable ({Type})", ex.GetType().Name);
+            error = "Не удалось обновить заявки.";
+        }
+        finally { busy = false; }
+    }
+}

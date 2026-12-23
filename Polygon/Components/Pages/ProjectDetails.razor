@@ -100,7 +100,7 @@
                     <h2>@(p.TeamName ?? (details.Members.Count > 1 ? "Команда" : "Автор"))</h2>
                     @foreach (var person in details.Members)
                     {
-                        <a href="/profiles/@person.Id"><RankedAvatar Id="person.Id" Experience="person.Experience" /> @person.Name · @Rank.From(person.Experience).Name</a>
+                        <a href="/profiles/@person.Id"><RankedAvatar Id="person.Id" Experience="person.Experience" /> @person.Name · @Rank.From(person.Experience).Name</a> @(person.Id == p.CaptainId ? "Капитан" : "Участник")
                     }
                     @if (!details.Members.Any(m => m.Id == p.OwnerId))
                     {
@@ -217,7 +217,7 @@
                             <form @onsubmit="AddTask" @onsubmit:preventDefault>
                                 <fieldset class="task-draft" disabled="@busy">
                                     <p>После создания дедлайн изменить нельзя. Срок истекает в конце дня по Москве.</p>
-                                    <TaskFields Draft="draft" People="details.Members" @key="draft" />
+                                    <TaskFields CanConfirm="p.CanConfirm" Draft="draft" People="details.Members" @key="draft" />
                                     <button class="action mt-2">Создать задачу</button>
                                 </fieldset>
                             </form>
@@ -228,7 +228,7 @@
                         }
                         @if (details.Tasks.Count > 0)
                         {
-                            <small>Для награды исполнитель переводит задачу из «В работе» в «На проверке», а другой участник подтверждает её кнопкой «Готово».</small>
+                            <small>Для награды исполнитель переводит задачу из «В работе» в «На проверке», а капитан подтверждает её статусом «Готово».</small>
                         }
                         @foreach (var item in details.Tasks)
                         {
@@ -237,7 +237,7 @@
                                 <TaskDeadline Item="item" />
                                 <details class="task-edit">
                                     <summary>Изменить задачу · @(details.Members.FirstOrDefault(m => m.Id == item.AssigneeId)?.Name ?? "Без исполнителя")</summary>
-                                    <TaskFields Item="item" People="details.Members"
+                                    <TaskFields CanConfirm="p.CanConfirm" Item="item" People="details.Members"
                                         PriorityChanged="value => RunTask(() => Projects.SetTaskPriorityAsync(Id, item.Id, value))"
                                         StageChanged="value => RunTask(() => Projects.SetTaskStageAsync(Id, item.Id, value))"
                                         Assigned="value => RunTask(() => Projects.AssignTaskAsync(Id, item.Id, value))" />

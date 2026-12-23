@@ -236,6 +236,19 @@ def check_browser():
         print("PASS edit, hide, restore, cover, gallery and merged audit")
 
 
+def approve_project(page, admin, title):
+    page.wait_for_url("**/mine")
+    expect(page.locator(".queue")).to_contain_text(title)
+    admin.goto("/admin")
+    admin.wait_for_timeout(700)
+    admin.get_by_role("button", name="На публикацию", exact=True).click()
+    row = admin.locator(".queue article").filter(has_text=title)
+    row.get_by_role("button", name="Опубликовать", exact=True).click()
+    expect(row).to_have_count(0)
+    page.goto("/mine")
+    page.locator(".work-link").filter(has_text=title).first.click()
+
+
 def check_rewards(student, admin):
     check_tasks(student, admin)
     guest = student.context.browser.new_page(ignore_https_errors=True)
@@ -257,14 +270,11 @@ def check_rewards(student, admin):
     def click(name):
         admin.get_by_role("button", name=name, exact=True).first.click()
     click("Экономика")
-    admin.locator("article").filter(has_text="Публикация проекта").get_by_role("button", name="Начислить").first.click()
-    admin.get_by_label("Основание", exact=True).fill("Проверка тестового проекта")
-    click("Подтвердить")
-    expect(admin.get_by_text("На проверке · 2", exact=True)).to_be_visible()
+    expect(admin.get_by_text("На проверке · 1", exact=True)).to_be_visible()
     click("Операции")
-    admin.locator("button.person").first.click()
-    admin.get_by_label("Изменение XP").fill("120")
-    admin.get_by_label("Изменение V").fill("370")
+    admin.locator("button.person").filter(has_text="studenttest").first.click()
+    admin.get_by_label("Изменение XP").fill("70")
+    admin.get_by_label("Изменение V").fill("350")
     click("Корректировать")
     admin.get_by_label("Основание", exact=True).fill("Проверка прогресса")
     click("Подтвердить")
@@ -343,6 +353,7 @@ def check_profiles(admin, student):
     admin.fill(".editor input[maxlength='150']", "Shared studio")
     admin.locator(".editor textarea").first.fill("Создаём новый проект вместе с командой и проверяем доступ всех участников")
     admin.locator(".editor button[type=submit]").click()
+    approve_project(admin, admin, "Shared studio")
     expect(admin.locator("h1")).to_have_text("Shared studio")
     expect(admin.locator(".stage").first).to_contain_text("Studio Purple")
     visit(student, "/mine")
@@ -388,6 +399,7 @@ def check_tasks(page, outsider):
 
     def publish(title):
         page.click(".project-editor button[type=submit]")
+        approve_project(page, outsider, title)
         expect(page.locator("h1")).to_have_text(title)
         page.reload()
         expect(page.locator("h1")).to_have_text(title)
@@ -495,7 +507,23 @@ def check_tasks(page, outsider):
     print("PASS my tasks, both themes and desktop/mobile widths")
 
 
+def verify_isolation(cmd):
+    # Explicit DLL and EF invocations never use an IDE launch profile.
+    if env.get("NEON_DATABASE_URL") != "" or env["APPDATA"] != temp or (Path(temp) / "Microsoft" / "UserSecrets").exists():
+        raise RuntimeError("Unexpected secrets configuration")
+    if (root / "Polygon/appsettings.Development.json").exists():
+        raise RuntimeError("Unexpected development overrides")
+    if any("connection" in str(arg).lower() or "neon_database_url" in str(arg).lower() for arg in cmd):
+        raise RuntimeError("Unexpected command line overrides")
+    for name in ("Main", "Auth"):
+        expected = f"Host=127.0.0.1;Port=55873;Username=polygon_test;Database=polygon_{name.lower()}_dev"
+        if env.get("ConnectionStrings__Polygon" + name) != expected:
+            raise RuntimeError("Unexpected database target")
+
+
 def run(*cmd, **kwargs):
+    if cmd[0] == "dotnet":
+        verify_isolation(cmd)
     return (subprocess.run(cmd, check=True, env=env, stdout=subprocess.DEVNULL if "start" in cmd else subprocess.PIPE,
                           **kwargs).stdout or b"").strip()
 
@@ -571,6 +599,7 @@ with tempfile.TemporaryDirectory(prefix="polygon-admin-") as temp:
             run("dotnet", "ef", "migrations", "has-pending-model-changes", "--no-build",
                 "--project", "Polygon", "--context", context, cwd=root)
         print("PASS upgrade from previous migrations, memberships, task rewards and both snapshots")
+        verify_isolation([*app, "--urls", url])
         server = subprocess.Popen([*app, "--urls", url], cwd=root / "Polygon", env=env,
                                   stdout=subprocess.DEVNULL)
         try:

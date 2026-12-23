@@ -30,6 +30,10 @@
         <p role="alert">Не удалось загрузить данные.</p>
         <button class="secondary" @onclick="LoadAsync">Повторить</button>
     }
+    else if (section == Review)
+    {
+        <PublicationQueue Moderate />
+    }
     else if (section == Economy)
     {
         <RewardPanel UserId="selectedUser" />
@@ -105,6 +109,7 @@
 @code {
     private const string Overview = "Обзор", Users = "Пользователи", Projects = "Проекты",
         Comments = "Комментарии", History = "Журнал действий";
+    private const string Review = "На публикацию";
     private const string Economy = "Экономика";
     private Guid? selectedUser;
     private Task ShowBalance(Guid id)
@@ -112,7 +117,7 @@
         selectedUser = id;
         return OpenAsync(Economy);
     }
-    private readonly string[] sections = [Overview, Users, Projects, Comments, History, Economy];
+    private readonly string[] sections = [Overview, Users, Projects, Comments, History, Review, Economy];
     private string section = Overview, search = "", filter = "";
     private int pageIndex, count;
     private bool busy, failed;
@@ -151,6 +156,7 @@
         {
             switch (section)
             {
+                case Review:
                 case Economy: await Service.RequireAdminAsync(); break;
                 case Overview: summary = await Service.SummaryAsync(); break;
                 case Users: users = await Service.AccountsAsync(filter, pageIndex); count = users.Count; break;

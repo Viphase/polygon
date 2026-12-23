@@ -102,8 +102,6 @@ public sealed partial class RewardService(IDbContextFactory<AppDbContext> factor
                     c.Status == RewardStatus.Granted && (c.Kind == RewardKind.Update || c.Kind == RewardKind.Task))))
                 .OrderBy(p => p.Id).Select(p => p.Id).ToArrayAsync();
         }
-        if (actor != null && (recipients.Contains(actor.Value) || members.Contains(actor.Value)))
-            throw new ValidationException("Награду своего проекта должен подтвердить другой администратор.");
         if (await LimitedAsync(db, claim))
         {
             claim.Status = RewardStatus.Rejected;

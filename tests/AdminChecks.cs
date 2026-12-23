@@ -36,6 +36,7 @@ services.AddIdentityCore<ApplicationUser>(o => o.SignIn.RequireConfirmedAccount 
 services.AddScoped<IUserConfirmation<ApplicationUser>, AccountAccess>();
 services.AddScoped<CurrentAccountService>();
 services.AddScoped<AdminService>();
+services.AddScoped<RewardService>();
 services.AddScoped<TeamService>();
 services.AddScoped<ProjectCreationService>();
 services.AddScoped<ProjectService>();
@@ -129,6 +130,9 @@ var personal = await creation.CreateAsync(input);
 if (!personal.Succeeded || await db.ProjectMembers.CountAsync(m => m.ProjectId == personal.ProjectId) != 1)
     throw new Exception("Personal project leaked.");
 state.User = principal;
+var reviews = sp.GetRequiredService<RewardService>();
+await reviews.ModerateAsync(shared.ProjectId!.Value, true, "");
+await reviews.ModerateAsync(personal.ProjectId!.Value, true, "");
 await projects.PublishAsync(shared.ProjectId!.Value, "News", ProjectStage.Testing, null, Guid.NewGuid());
 await Denied(() => projects.PublishAsync(personal.ProjectId!.Value, "News", ProjectStage.Testing, null, Guid.NewGuid()));
 Console.WriteLine("PASS team authorization and personal isolation");

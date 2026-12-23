@@ -63,7 +63,7 @@
             }
             <select aria-label="Вид награды" @bind="kind">
                 <option value="">Все основания</option>
-                @foreach (var k in Enum.GetValues<RewardKind>()) { <option value="@k">@RewardRules.Label(k)</option> }
+                @foreach (var k in Enum.GetValues<RewardKind>().Where(k => k != RewardKind.Moderation)) { <option value="@k">@RewardRules.Label(k)</option> }
             </select>
             <label>С даты (UTC) <input type="date" @bind="since" /></label>
             <input aria-label="ID проекта" placeholder="ID проекта" @bind="project" />
@@ -181,7 +181,7 @@
                 since.HasValue ? DateTime.SpecifyKind(since.Value, DateTimeKind.Utc) : null, Parse(project));
         }
         catch (ValidationException ex) { error = ex.Message; }
-        catch (UnauthorizedAccessException) { error = "Недостаточно прав или попытка изменить свой счёт."; }
+        catch (UnauthorizedAccessException) { error = "Недостаточно прав."; }
         catch (Exception ex)
         {
             Logger.LogWarning("Reward operation unavailable ({Type})", ex.GetType().Name);

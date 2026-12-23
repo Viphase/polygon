@@ -55,7 +55,7 @@
         }
         else
         {
-            <button type="button" class="secondary" disabled="@busy" @onclick="Edit">
+            <button type="button" class="secondary" disabled="@(busy || !RendererInfo.IsInteractive)" @onclick="Edit">
                 @(Project.HelpId == null ? "Запросить помощь" : "Изменить запрос")
             </button>
             @if (Project.HelpId != null)
