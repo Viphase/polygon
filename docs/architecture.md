@@ -1,5 +1,7 @@
 # Архитектура «Полигона»
 
+[Карта архитектуры и всех 207 файлов](architecture-map.svg) для версии [01d097c](https://github.com/Viphase/polygon/tree/01d097c370c2250fb281ca427ed01462edeb934d). В браузере откройте SVG отдельной вкладкой и нажмите на имя файла, чтобы перейти к коду.
+
 ## Действующая версия
 
 Blazor Web App на .NET 10 использует Interactive Server для проектов и статический SSR для форм Identity. Вход по логину с паролем, а при настройке OAuth — также через Google. При регистрации `ApplicationUser` и `Profile` получают один GUID. В `AppDbContext` хранятся работы и социальные действия, в `AuthDbContext` — аккаунты и роли.
