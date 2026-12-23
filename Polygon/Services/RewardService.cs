@@ -32,12 +32,38 @@ public sealed partial class RewardService(IDbContextFactory<AppDbContext> factor
         }
     }
 
-    internal static async Task WithdrawUpdateAsync(AppDbContext db, Guid postId)
+    internal static async Task<bool> WithdrawUpdateAsync(AppDbContext db, Guid postId)
     {
         await LockAsync(db);
         var claim = await db.RewardClaims.SingleOrDefaultAsync(c => c.Kind == RewardKind.Update &&
             c.SourceId == postId && c.Status == RewardStatus.Pending);
         if (claim != null) await DecideAsync(db, claim, null, false, "Автор удалил запись");
+        return claim != null;
+    }
+
+    internal static async Task ReopenRejectedAsync(AppDbContext db, Guid claimId)
+    {
+        await LockAsync(db);
+        var claim = await db.RewardClaims.SingleOrDefaultAsync(c => c.Id == claimId &&
+            c.Status == RewardStatus.Rejected && c.ReviewerId != null) ?? throw new ContentChangedException();
+        if (claim.Kind == RewardKind.Update && !await db.Updates.AnyAsync(u => u.Id == claim.SourceId))
+            throw new ValidationException("Сначала восстановите запись блога.");
+        claim.Status = RewardStatus.Pending;
+        claim.ReviewerId = null;
+        claim.ReviewedAt = null;
+        claim.Reason = null;
+    }
+
+    internal static async Task ReopenUpdateAsync(AppDbContext db, Guid postId)
+    {
+        await LockAsync(db);
+        var claim = await db.RewardClaims.SingleOrDefaultAsync(c => c.Kind == RewardKind.Update &&
+            c.SourceId == postId && c.Status == RewardStatus.Rejected && c.ReviewerId == null &&
+            c.Reason == "Автор удалил запись");
+        if (claim == null) throw new ContentChangedException();
+        claim.Status = RewardStatus.Pending;
+        claim.ReviewedAt = null;
+        claim.Reason = null;
     }
 
     public async Task MarkAsync(Guid feedbackId, RewardKind kind)
@@ -88,7 +114,8 @@ public sealed partial class RewardService(IDbContextFactory<AppDbContext> factor
         if (!accept)
         {
             claim.Status = RewardStatus.Rejected;
-            db.Record(actor, claim.Id, ActivityKind.RewardRejected, claim.ProjectId, RewardRules.Label(claim.Kind));
+            var rejection = db.Record(actor, claim.Id, ActivityKind.RewardRejected, claim.ProjectId, RewardRules.Label(claim.Kind));
+            if (actor.HasValue) db.Remember(rejection, "claim", claim.Id, true);
             return;
         }
 

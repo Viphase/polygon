@@ -13,7 +13,7 @@ public enum AdminAction
 {
     Block, Unblock, DeleteAccount, RestoreAccount,
     HideProject, RestoreProject, HideComment, RestoreComment, EditProject, GrantAdmin,
-    PurgeProject, PurgeComment, PurgeAccount, RestoreTeam
+    PurgeProject, PurgeComment, PurgeAccount, RestoreTeam, UndoRevision, WithdrawSubmission
 }
 
 public record AccountRow(Guid Id, string Login, string Name, bool Blocked, bool Deleted, bool Admin, bool Self);
@@ -23,7 +23,7 @@ public record AdminSummary(int Users, int Blocked, int Deleted, int Projects, in
 public record AuditRow(AdminEvent Entry, string Actor, string Target, AdminAction? Undo,
     RewardKind? RewardUndo, string State);
 
-public sealed class AdminService(CurrentAccountService current, IServiceScopeFactory scopes,
+public sealed partial class AdminService(CurrentAccountService current, IServiceScopeFactory scopes,
     IDbContextFactory<AppDbContext> factory)
 {
     public const int PageSize = 20;
@@ -114,7 +114,7 @@ public sealed class AdminService(CurrentAccountService current, IServiceScopeFac
     {
         await using var scope = scopes.CreateAsyncScope();
         var auth = scope.ServiceProvider.GetRequiredService<AuthDbContext>();
-        await AuthorizeAsync(auth);
+        var viewer = await AuthorizeAsync(auth);
         await using var db = await factory.CreateDbContextAsync();
         Task<List<AdminEvent>> Recent(DbSet<AdminEvent> events) => events.AsNoTracking()
             .OrderByDescending(e => e.CreatedAt).ThenBy(e => e.Id).Take(page * PageSize + limit + 1).ToListAsync();
@@ -131,6 +131,20 @@ public sealed class AdminService(CurrentAccountService current, IServiceScopeFac
             .ToDictionaryAsync(f => f.Id, f => f.Text);
         string Target(Guid id) => names.GetValueOrDefault(id) is string login ? "@" + login
             : titles.GetValueOrDefault(id) ?? comments.GetValueOrDefault(id) ?? id.ToString();
+        var registrations = entries.Where(e => e.Action == nameof(ActivityKind.AccountCreated) && e.TargetId != viewer)
+            .Select(e => e.TargetId).ToArray();
+        var active = await auth.Users.Where(u => registrations.Contains(u.Id) && !u.IsDeleted &&
+            !AdminIds(auth).Contains(u.Id) && !auth.AccountEvents.Any(a => a.TargetId == u.Id &&
+                ModerationActions.Contains(a.Action))).Select(u => u.Id).ToHashSetAsync();
+        var submissions = entries.Where(e => e.Action == nameof(ActivityKind.ProjectSubmitted)).Select(e => e.TargetId).ToArray();
+        var pending = await db.RewardClaims.Where(c => submissions.Contains(c.ProjectId) &&
+            c.Kind == RewardKind.Moderation && c.Status == RewardStatus.Pending).Select(c => c.ProjectId).ToHashSetAsync();
+        var eventIds = entries.Select(e => e.Id).ToArray();
+        var versions = await db.Revisions.Where(r => eventIds.Contains(r.EventId))
+            .Select(r => new { r.EventId, Used = r.Payload == null })
+            .ToDictionaryAsync(r => r.EventId, r => r.Used);
+        var available = await db.Available().Where(r => eventIds.Contains(r.EventId))
+            .Select(r => r.EventId).ToHashSetAsync();
         var deleted = entries.Where(e => e.Action == nameof(ActivityKind.TeamDeleted)).Select(e => e.Id).ToArray();
         var recoverable = await db.TeamRecoveries.Where(r => deleted.Contains(r.Id)).Select(r => r.Id).ToHashSetAsync();
         var ledgerIds = entries.Where(e => e.Action is nameof(ActivityKind.BalanceChanged)
@@ -162,14 +176,21 @@ public sealed class AdminService(CurrentAccountService current, IServiceScopeFac
             : e.Action == nameof(AdminAction.GrantAdmin) ? "Консоль сервера" : "Система",
             e.ProjectId.HasValue || e.Detail == null || names.ContainsKey(e.TargetId)
                 ? Target(e.ProjectId ?? e.TargetId) : "",
+            e.Action == nameof(ActivityKind.AccountCreated) && active.Contains(e.TargetId) ? AdminAction.DeleteAccount :
+            e.Action == nameof(ActivityKind.ProjectSubmitted) && pending.Contains(e.TargetId) ? AdminAction.WithdrawSubmission :
+            available.Contains(e.Id) ? AdminAction.UndoRevision :
             recoverable.Contains(e.Id) ? AdminAction.RestoreTeam : latest.Contains(e.Id) ? Inverse(e.Action) : null, RewardUndo(e),
+            versions.TryGetValue(e.Id, out var used) ? used ? "Уже отменено" :
+                e.Action == nameof(ActivityKind.TeamCreated) ? "Состав изменился" : "Сначала отмените новую правку" :
+            e.Action is nameof(ActivityKind.PostDeleted) or nameof(ActivityKind.PostEdited)
+                or nameof(ActivityKind.ProjectEdited) or nameof(AdminAction.EditProject) ? "Нет старой версии" :
             e.Action == nameof(ActivityKind.TeamDeleted) && restoredTeams.Contains(e.TargetId) ? "Восстановлена" :
             operations.GetValueOrDefault(e.Id)?.Reversed == true ? "Уже отменено" :
             Inverse(e.Action) != null || operations.ContainsKey(e.Id) ? "Есть более новое действие" :
             "Без отмены")).ToList();
     }
 
-    private static readonly string[] ModerationActions = [..Enum.GetNames<AdminAction>(),
+    private static readonly string[] ModerationActions = [..Enum.GetNames<AdminAction>().Where(a => a != nameof(AdminAction.EditProject)),
         nameof(ActivityKind.CommentAdded), nameof(ActivityKind.HelpResponse), nameof(ActivityKind.ProjectPublished)];
 
     private static AdminAction? Inverse(string action) => action switch
@@ -201,7 +222,18 @@ public sealed class AdminService(CurrentAccountService current, IServiceScopeFac
         // Serialize account decisions before rechecking the actor, including across app instances.
         await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(71809421)");
         var actor = await AuthorizeAsync(db);
-        if (undo.HasValue) await CheckUndoAsync(db.AccountEvents, id, undo.Value, action);
+        if (undo.HasValue)
+        {
+            if (action == AdminAction.DeleteAccount && !await db.AccountEvents.AnyAsync(e =>
+                    e.TargetId == id && ModerationActions.Contains(e.Action)))
+            {
+                await using var content = await factory.CreateDbContextAsync();
+                if (await AdminIds(db).ContainsAsync(id) || !await content.ContentEvents.AnyAsync(e =>
+                        e.Id == undo.Value && e.TargetId == id && e.Action == nameof(ActivityKind.AccountCreated)))
+                    throw new ContentChangedException();
+            }
+            else await CheckUndoAsync(db.AccountEvents, id, undo.Value, action);
+        }
         if (id == actor) throw new UnauthorizedAccessException();
         var target = await db.Users.SingleOrDefaultAsync(u => u.Id == id) ?? throw new ContentChangedException();
         var admins = AdminIds(db);
@@ -405,7 +437,10 @@ public sealed class AdminService(CurrentAccountService current, IServiceScopeFac
             site != null && (site.Length > 2048 || !Uri.TryCreate(site, UriKind.Absolute, out var uri) || uri.Scheme != "https"))
             throw new ValidationException("Проверьте название, этап и ссылку HTTPS.");
         await using var db = await factory.CreateDbContextAsync();
+        await using var tx = await db.Database.BeginTransactionAsync();
+        await db.Database.ExecuteSqlInterpolatedAsync($"SELECT id FROM projects WHERE id = {id} FOR UPDATE");
         var project = await db.Projects.SingleAsync(p => p.Id == id);
+        var before = ProjectVersion.Capture(project);
         project.Title = input.Title.Trim();
         project.Description = input.Description.Trim();
         if (project.HelpId != input.HelpId)
@@ -416,7 +451,11 @@ public sealed class AdminService(CurrentAccountService current, IServiceScopeFac
         project.Stage = input.Stage;
         project.UpdatedAt = DateTime.UtcNow;
         project.CompletedAt = input.Stage == ProjectStage.Completed ? project.CompletedAt ?? project.UpdatedAt : null;
-        db.ContentEvents.Add(Entry(actor, id, AdminAction.EditProject));
+        var entry = Entry(actor, id, AdminAction.EditProject);
+        entry.ProjectId = id;
+        db.ContentEvents.Add(entry);
+        db.Remember(entry, "project", id, before);
         await db.SaveChangesAsync();
+        await tx.CommitAsync();
     }
 }

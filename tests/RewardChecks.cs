@@ -293,7 +293,7 @@ var audit = await moderation.HistoryAsync(0, 300);
 var postEvents = audit.Where(r => r.Entry.TargetId == pendingId).ToArray();
 Check(postEvents.Select(e => e.Entry.Action).SequenceEqual(new[] { "PostDeleted", "PostEdited", "PostAdded" })
     && postEvents.All(e => e.Entry.ActorId == admin.Id && e.Entry.ProjectId == own &&
-        e.Target == changes.Title && e.Undo == null && e.Entry.Detail == null), "blog lifecycle and failed attempts");
+        e.Target == changes.Title && e.Entry.Detail == null), "blog lifecycle and failed attempts");
 Check(audit.Any(e => e.Entry.Action == "TeamDeleted" && e.Entry.Detail == "Studio" && e.Entry.TargetId == team)
     && audit.Count(e => e.Entry.Action == "ProjectEdited" && e.Entry.ProjectId == own) == 2
     && audit.Any(e => e.Entry.Action == "TaskStageChanged" && e.Entry.TargetId == jobId)
@@ -313,6 +313,74 @@ try { await moderation.RestoreTeamAsync(deletion.Entry.Id); throw new Exception(
 catch (ContentChangedException) { }
 var oldTeamEvent = (await moderation.HistoryAsync(0, 300)).Single(e => e.Entry.Id == deletion.Entry.Id);
 Check(oldTeamEvent.Undo == null && oldTeamEvent.State == "Восстановлена", "team restoration status");
+Check(postEvents[0].Undo == AdminAction.UndoRevision && postEvents.Skip(1).All(e => e.Undo == null), "restore newest only");
+async Task RejectStale(Guid eventId)
+{
+    try { await moderation.UndoRevisionAsync(eventId); throw new Exception("Stale revision accepted"); }
+    catch (ContentChangedException) { }
+}
+state.User = await sign.CreateUserPrincipalAsync(member);
+await Denied(() => moderation.UndoRevisionAsync(postEvents[0].Entry.Id));
+state.User = await sign.CreateUserPrincipalAsync(admin);
+await RejectStale(postEvents[1].Entry.Id);
+await moderation.UndoRevisionAsync(postEvents[0].Entry.Id);
+await RejectStale(postEvents[0].Entry.Id);
+Check((await projects.GetProjectAsync(own))!.Updates.Single() == revised &&
+    await db.RewardClaims.CountAsync(c => c.SourceId == pendingId && c.Status == RewardStatus.Pending) == 1, "restore exact post and claim");
+await moderation.UndoRevisionAsync(postEvents[1].Entry.Id);
+Check((await projects.GetProjectAsync(own))!.Updates.Single() == pending, "restore post text");
+await moderation.UndoRevisionAsync(postEvents[2].Entry.Id);
+Check(!await db.Updates.AnyAsync(u => u.Id == pendingId), "undo publication");
+var edits = audit.Where(e => e.Entry.Action == "ProjectEdited" && e.Entry.ProjectId == own).ToArray();
+await RejectStale(edits[1].Entry.Id);
+await moderation.UndoRevisionAsync(edits[0].Entry.Id);
+Check((await projects.GetOwnedProjectAsync(own))!.HasCover, "recover cover");
+await moderation.UndoRevisionAsync(edits[1].Entry.Id);
+Check((await projects.GetOwnedProjectAsync(own))!.Title == editable.Title, "recover original title");
+var input = await moderation.ReadProjectAsync(own);
+input.Title = "Административная правка";
+await moderation.EditProjectAsync(own, input);
+var adminEdit = (await moderation.HistoryAsync(0)).First(r => r.Entry.Action == "EditProject");
+Check(adminEdit.Undo == AdminAction.UndoRevision, "admin edit available");
+await moderation.UndoRevisionAsync(adminEdit.Entry.Id);
+Check((await moderation.ReadProjectAsync(own)).Title == editable.Title, "undo admin edit");
+async Task UndoLatest(string action, Guid target)
+{
+    var record = (await moderation.HistoryAsync(0, 300)).First(e => e.Entry.Action == action && e.Entry.TargetId == target);
+    Check(record.Undo == AdminAction.UndoRevision, $"available {action}");
+    await moderation.UndoRevisionAsync(record.Entry.Id);
+}
+await UndoLatest("ProjectDeclined", refused);
+Check(await db.RewardClaims.AnyAsync(c => c.ProjectId == refused && c.Kind == RewardKind.Moderation &&
+    c.Status == RewardStatus.Pending), "reopen moderation");
+Check((await moderation.HistoryAsync(0, 300)).Any(e => e.Entry.TargetId == refused &&
+    e.Undo == AdminAction.WithdrawSubmission), "withdraw pending submission");
+await projects.SetTaskPriorityAsync(teamProject, jobId, TaskPriority.High);
+await UndoLatest("PriorityChanged", jobId);
+Check(await db.Tasks.AnyAsync(t => t.Id == jobId && t.Priority == TaskPriority.Normal), "undo priority");
+await projects.SaveTrailerAsync(own, "https://example.org/demo");
+await UndoLatest("TrailerChanged", own);
+Check((await moderation.ReadProjectAsync(own)).TrailerUrl == editable.TrailerUrl, "undo trailer");
+var emptyTeam = await teams.CreateAsync("Проверка");
+await teams.InviteAsync(emptyTeam, "helper");
+state.User = await sign.CreateUserPrincipalAsync(helper);
+await teams.RespondAsync(emptyTeam, true);
+state.User = await sign.CreateUserPrincipalAsync(admin);
+await UndoLatest("InvitationAccepted", emptyTeam);
+await UndoLatest("InvitationSent", helper.Id);
+await UndoLatest("TeamCreated", emptyTeam);
+Check(!await db.Teams.AnyAsync(t => t.Id == emptyTeam), "undo joining, invite, team");
+var fresh = await Create("fresh");
+var registration = new AdminEvent { TargetId = fresh.Id, ActorId = fresh.Id, Action = "AccountCreated" };
+db.ContentEvents.Add(registration);
+await db.SaveChangesAsync();
+Check((await moderation.HistoryAsync(0)).Single(r => r.Entry.Id == registration.Id).Undo == AdminAction.DeleteAccount,
+    "registration reversible");
+await moderation.ChangeAccountAsync(fresh.Id, AdminAction.DeleteAccount, registration.Id);
+var removed = (await moderation.HistoryAsync(0)).First(r => r.Entry.TargetId == fresh.Id);
+Check(removed.Undo == AdminAction.RestoreAccount, "recover account after registration undo");
+await moderation.ChangeAccountAsync(fresh.Id, AdminAction.RestoreAccount, removed.Entry.Id);
+Console.WriteLine("PASS revision order, stale requests, author and admin edits, cover, blog and claim recovery");
 Console.WriteLine("PASS activity journal and authorization");
 Console.WriteLine("PASS edit project, blog, team removal, live balance");
 Console.WriteLine("PASS migration, ranks, privacy, authorization, concurrency, limits, task, project, ledger");

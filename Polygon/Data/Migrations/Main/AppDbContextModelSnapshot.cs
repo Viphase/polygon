@@ -64,6 +64,60 @@ namespace Polygon.Data.Migrations.Main
                     b.ToTable("content_events", (string)null);
                 });
 
+            modelBuilder.Entity("Polygon.Data.ContentRevision", b =>
+                {
+                    b.Property<long>("Position")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("position");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Position"));
+
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("event_id");
+
+                    b.Property<string>("Group")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("group");
+
+                    b.Property<byte[]>("Image")
+                        .HasColumnType("bytea")
+                        .HasColumnName("image");
+
+                    b.Property<string>("Payload")
+                        .HasColumnType("text")
+                        .HasColumnName("payload");
+
+                    b.Property<Guid?>("ProfileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("profile_id");
+
+                    b.Property<Guid?>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<Guid>("SubjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("subject_id");
+
+                    b.HasKey("Position")
+                        .HasName("pk_revisions");
+
+                    b.HasIndex("EventId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_revisions_event_id");
+
+                    b.HasIndex("ProfileId")
+                        .HasDatabaseName("ix_revisions_profile_id");
+
+                    b.HasIndex("ProjectId", "SubjectId", "Group", "Position")
+                        .HasDatabaseName("ix_revisions_project_id_subject_id_group_position");
+
+                    b.ToTable("revisions", (string)null);
+                });
+
             modelBuilder.Entity("Polygon.Data.CosmeticItem", b =>
                 {
                     b.Property<Guid>("Id")
@@ -923,6 +977,28 @@ namespace Polygon.Data.Migrations.Main
                         .HasName("pk_team_recoveries");
 
                     b.ToTable("team_recoveries", (string)null);
+                });
+
+            modelBuilder.Entity("Polygon.Data.ContentRevision", b =>
+                {
+                    b.HasOne("Polygon.Data.AdminEvent", null)
+                        .WithOne()
+                        .HasForeignKey("Polygon.Data.ContentRevision", "EventId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_revisions_content_events_event_id");
+
+                    b.HasOne("Polygon.Data.Profile", null)
+                        .WithMany()
+                        .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_revisions_profiles_profile_id");
+
+                    b.HasOne("Polygon.Data.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_revisions_projects_project_id");
                 });
 
             modelBuilder.Entity("Polygon.Data.Feedback", b =>

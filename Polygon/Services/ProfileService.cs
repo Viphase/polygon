@@ -28,9 +28,11 @@ public sealed class ProfileService(IDbContextFactory<AppDbContext> factory, Curr
             throw new InvalidDataException();
         await using var db = await factory.CreateDbContextAsync();
         await using var tx = await db.Database.BeginTransactionAsync();
-        var rows = await db.Profiles.Where(p => p.Id == id).ExecuteUpdateAsync(s => s.SetProperty(p => p.Avatar, jpeg));
-        if (rows != 1) throw new InvalidOperationException();
-        db.Record(id, id, jpeg == null ? ActivityKind.AvatarRemoved : ActivityKind.AvatarChanged);
+        await db.Database.ExecuteSqlInterpolatedAsync($"SELECT id FROM profiles WHERE id = {id} FOR UPDATE");
+        var profile = await db.Profiles.SingleAsync(p => p.Id == id);
+        db.Remember(db.Record(id, id, jpeg == null ? ActivityKind.AvatarRemoved : ActivityKind.AvatarChanged),
+            "avatar", id, true, profile.Avatar, id);
+        profile.Avatar = jpeg;
         await db.SaveChangesAsync();
         await tx.CommitAsync();
     }

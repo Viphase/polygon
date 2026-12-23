@@ -35,7 +35,7 @@ public sealed class TeamService(IDbContextFactory<AppDbContext> factory, Current
         await using var db = await factory.CreateDbContextAsync();
         var team = new Team { OwnerId = id, Name = name, Members = [new TeamMember { ProfileId = id, Accepted = true }] };
         db.Teams.Add(team);
-        db.Record(id, team.Id, ActivityKind.TeamCreated, detail: name);
+        db.Remember(db.Record(id, team.Id, ActivityKind.TeamCreated, detail: name), "team", team.Id, true, profile: id);
         await db.SaveChangesAsync();
         return team.Id;
     }
@@ -85,13 +85,15 @@ public sealed class TeamService(IDbContextFactory<AppDbContext> factory, Current
             throw new ValidationException("Пользователь недоступен. Проверьте логин.");
         if (user.Id == id) throw new ValidationException("Вы уже в команде.");
         await using var tx = await db.Database.BeginTransactionAsync();
+        await LockAsync(db, teamId);
         var added = await db.Database.ExecuteSqlInterpolatedAsync($"""
             INSERT INTO team_members (team_id, profile_id, accepted)
             SELECT id, {user.Id}, false FROM teams WHERE id = {teamId} AND owner_id = {id}
             ON CONFLICT DO NOTHING
             """);
         if (added == 0) throw new ValidationException("Пользователь уже в команде или приглашён.");
-        db.Record(id, user.Id, ActivityKind.InvitationSent, detail: name);
+        db.Remember(db.Record(id, user.Id, ActivityKind.InvitationSent, detail: name),
+            "invite", teamId, Array.Empty<Guid>(), profile: user.Id);
         await db.SaveChangesAsync();
         await tx.CommitAsync();
     }
@@ -113,8 +115,10 @@ public sealed class TeamService(IDbContextFactory<AppDbContext> factory, Current
         await LockAsync(db, teamId);
         var invitation = await db.TeamMembers.Include(m => m.Team).SingleOrDefaultAsync(m => m.TeamId == teamId &&
             m.ProfileId == id && !m.Accepted) ?? throw new UnauthorizedAccessException();
-        db.Record(id, teamId, accept ? ActivityKind.InvitationAccepted : ActivityKind.InvitationDeclined,
-            detail: invitation.Team.Name);
+        var addedProjects = accept ? await db.Projects.Where(p => p.TeamId == teamId &&
+            !p.Members.Any(m => m.ProfileId == id)).Select(p => p.Id).ToArrayAsync() : [];
+        db.Remember(db.Record(id, teamId, accept ? ActivityKind.InvitationAccepted : ActivityKind.InvitationDeclined,
+            detail: invitation.Team.Name), "invite", teamId, addedProjects, profile: id);
         if (!accept) db.TeamMembers.Remove(invitation);
         else
         {

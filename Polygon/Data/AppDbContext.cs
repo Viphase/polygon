@@ -9,6 +9,7 @@ public class AppDbContext(
 {
     public DbSet<RewardClaim> RewardClaims => Set<RewardClaim>();
     public DbSet<RewardEntry> RewardEntries => Set<RewardEntry>();
+    internal DbSet<ContentRevision> Revisions => Set<ContentRevision>();
     public DbSet<TeamRecovery> TeamRecoveries => Set<TeamRecovery>();
     public DbSet<Team> Teams => Set<Team>();
     public DbSet<TeamMember> TeamMembers => Set<TeamMember>();
@@ -74,6 +75,16 @@ public class AppDbContext(
             e.HasIndex(r => r.ReversesId).IsUnique();
             e.HasIndex(r => new { r.ProfileId, r.CreatedAt });
             e.HasOne<RewardClaim>().WithMany().HasForeignKey(r => r.ClaimId);
+        });
+
+        modelBuilder.Entity<ContentRevision>(entity =>
+        {
+            entity.HasKey(r => r.Position);
+            entity.HasIndex(r => r.EventId).IsUnique();
+            entity.HasIndex(r => new { r.ProjectId, r.SubjectId, r.Group, r.Position });
+            entity.HasOne<AdminEvent>().WithOne().HasForeignKey<ContentRevision>(r => r.EventId);
+            entity.HasOne<Project>().WithMany().HasForeignKey(r => r.ProjectId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<Profile>().WithMany().HasForeignKey(r => r.ProfileId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<Team>(entity =>

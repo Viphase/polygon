@@ -264,6 +264,8 @@ else
             await using var db =
                 await DbFactory.CreateDbContextAsync();
 
+            await using var tx = await db.Database.BeginTransactionAsync();
+            await db.Database.ExecuteSqlInterpolatedAsync($"SELECT id FROM profiles WHERE id = {user.Id} FOR UPDATE");
             var profile = await db.Profiles
                 .FirstOrDefaultAsync(p => p.Id == user.Id);
 
@@ -273,10 +275,12 @@ else
                 return;
             }
 
-            if (profile.DisplayName != newName) db.Record(user.Id, user.Id, ActivityKind.NameChanged);
+            if (profile.DisplayName != newName)
+                db.Remember(db.Record(user.Id, user.Id, ActivityKind.NameChanged), "name", user.Id,
+                    profile.DisplayName, profile: user.Id);
             profile.DisplayName = newName;
-
             await db.SaveChangesAsync();
+            await tx.CommitAsync();
         }
         catch (Exception)
         {

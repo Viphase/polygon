@@ -194,7 +194,7 @@ public sealed class ProjectService(
         var task = input.Create(members, DateTime.UtcNow);
         task.ProjectId = projectId;
         db.Tasks.Add(task);
-        db.Record(viewer, task.Id, ActivityKind.TaskAdded, projectId, task.Title);
+        db.Remember(db.Record(viewer, task.Id, ActivityKind.TaskAdded, projectId, task.Title), "task", task.Id, true);
         await db.SaveChangesAsync();
     }
 
@@ -213,6 +213,8 @@ public sealed class ProjectService(
         await db.Database.ExecuteSqlInterpolatedAsync($"SELECT id FROM tasks WHERE id = {taskId} AND project_id = {projectId} FOR UPDATE");
         var task = await db.Tasks.SingleOrDefaultAsync(t => t.ProjectId == projectId && t.Id == taskId)
             ?? throw new ValidationException("Задача не найдена.");
+        var before = new TaskVersion(task.Priority, task.AssigneeId, task.SubmittedAt, task.SubmittedById, task.CompletedAt);
+        AdminEvent? entry = null;
         var wasInProgress = task.SubmittedAt == null;
         var submitted = !wasInProgress && task.CompletedAt == null && task.SubmittedById == task.AssigneeId;
         var previous = task.AssigneeId;
@@ -221,16 +223,17 @@ public sealed class ProjectService(
         change(task, members);
         if (!wasComplete && task.CompletedAt != null) await RequireCaptainAsync(db, projectId);
         if (previous != task.AssigneeId)
-            db.Record(viewer, taskId, ActivityKind.AssigneeChanged, projectId, task.Title);
+            entry ??= db.Record(viewer, taskId, ActivityKind.AssigneeChanged, projectId, task.Title);
         if (previousPriority != task.Priority)
-            db.Record(viewer, taskId, ActivityKind.PriorityChanged, projectId,
+            entry ??= db.Record(viewer, taskId, ActivityKind.PriorityChanged, projectId,
                 $"{task.Title}, {TaskRules.PriorityText(task.Priority)}");
         if (wasComplete != (task.CompletedAt != null) || wasInProgress != (task.SubmittedAt == null))
         {
             var next = task.CompletedAt != null ? WorkStage.Completed :
                 task.SubmittedAt != null ? WorkStage.Submitted : WorkStage.InProgress;
-            db.Record(viewer, taskId, ActivityKind.TaskStageChanged, projectId, $"{task.Title}, {TaskRules.StageText(next)}");
+            entry ??= db.Record(viewer, taskId, ActivityKind.TaskStageChanged, projectId, $"{task.Title}, {TaskRules.StageText(next)}");
         }
+        if (entry != null) db.Remember(entry, "task", taskId, before);
         if (previous != task.AssigneeId || task.SubmittedAt == null)
             task.SubmittedById = null;
         if (wasInProgress && task.SubmittedAt != null && task.CompletedAt == null && previous == task.AssigneeId)
@@ -268,6 +271,9 @@ public sealed class ProjectService(
         var viewer = await account.RequireUserIdAsync();
         await using var db = await dbFactory.CreateDbContextAsync();
         await using var tx = await db.Database.BeginTransactionAsync();
+        await LockProjectAsync(db, projectId);
+        var before = await db.Interests.AsNoTracking().SingleOrDefaultAsync(i =>
+            i.ProjectId == projectId && i.ProfileId == viewer) ?? new ProjectInterest();
         // Atomic upsert keeps a simultaneous subscription and reaction independent.
         int rows = await db.Database.ExecuteSqlInterpolatedAsync($"""
             INSERT INTO project_interests (project_id, profile_id, supported, following, supported_at)
@@ -291,10 +297,12 @@ public sealed class ProjectService(
                 throw new ValidationException("Проект недоступен или вы в его команде.");
             return;
         }
-        if (supported.HasValue)
-            db.Record(viewer, projectId, supported.Value ? ActivityKind.Supported : ActivityKind.SupportRemoved, projectId);
-        if (following.HasValue)
-            db.Record(viewer, projectId, following.Value ? ActivityKind.Followed : ActivityKind.Unfollowed, projectId);
+        if (supported.HasValue && supported.Value != before.Supported)
+            db.Remember(db.Record(viewer, projectId, supported.Value ? ActivityKind.Supported : ActivityKind.SupportRemoved, projectId),
+                "support", viewer, new InterestVersion(before.Supported, before.SupportedAt), profile: viewer);
+        if (following.HasValue && following.Value != before.Following)
+            db.Remember(db.Record(viewer, projectId, following.Value ? ActivityKind.Followed : ActivityKind.Unfollowed, projectId),
+                "follow", viewer, new InterestVersion(before.Following, null), profile: viewer);
         await db.SaveChangesAsync();
         await tx.CommitAsync();
     }
@@ -316,10 +324,11 @@ public sealed class ProjectService(
         var project = await Editable(db, id, viewer).SingleOrDefaultAsync() ?? throw new UnauthorizedAccessException();
         if (project.HelpId != previous)
             throw new ValidationException("Запрос изменился. Обновите страницу.");
+        var before = ProjectVersion.Capture(project);
         project.SetHelp(topic, url);
         if (project.HelpId != previous)
-            db.Record(viewer, project.HelpId ?? previous!.Value, project.HelpId == null ? ActivityKind.HelpClosed :
-                previous == null ? ActivityKind.HelpOpened : ActivityKind.HelpChanged, id);
+            db.Remember(db.Record(viewer, project.HelpId ?? previous!.Value, project.HelpId == null ? ActivityKind.HelpClosed :
+                previous == null ? ActivityKind.HelpOpened : ActivityKind.HelpChanged, id), "project", id, before);
         project.UpdatedAt = DateTime.UtcNow;
         await db.SaveChangesAsync();
         await tx.CommitAsync();
@@ -336,10 +345,11 @@ public sealed class ProjectService(
         await using var db = await dbFactory.CreateDbContextAsync();
         var link = ProjectText.Optional(url);
         await using var tx = await db.Database.BeginTransactionAsync();
-        var changed = await Editable(db, id, viewer).ExecuteUpdateAsync(setters =>
-            setters.SetProperty(p => p.TrailerUrl, link).SetProperty(p => p.UpdatedAt, DateTime.UtcNow));
-        if (changed != 1) throw new UnauthorizedAccessException();
-        db.Record(viewer, id, ActivityKind.TrailerChanged, id);
+        await LockProjectAsync(db, id);
+        var project = await Editable(db, id, viewer).SingleOrDefaultAsync() ?? throw new UnauthorizedAccessException();
+        db.Remember(db.Record(viewer, id, ActivityKind.TrailerChanged, id), "project", id, ProjectVersion.Capture(project));
+        project.TrailerUrl = link;
+        project.UpdatedAt = DateTime.UtcNow;
         await db.SaveChangesAsync();
         await tx.CommitAsync();
     }
@@ -404,13 +414,12 @@ public sealed class ProjectService(
             ?? throw new UnauthorizedAccessException();
         if (post.Body != original.Body || post.Headline != original.Headline || post.Link != original.Link)
             throw new ValidationException("Запись изменилась. Обновите страницу и проверьте текст.");
-        if (edit == null)
-        {
-            await RewardService.WithdrawUpdateAsync(db, post.Id);
-            db.Updates.Remove(post);
-        }
+        var withdrawn = edit == null && await RewardService.WithdrawUpdateAsync(db, post.Id);
+        var entry = db.Record(viewer, post.Id, edit == null ? ActivityKind.PostDeleted : ActivityKind.PostEdited, id);
+        db.Remember(entry, "post", post.Id, new PostVersion(post.Body, post.Headline, post.Link,
+            post.CreatedAt, post.Stage, post.FeedbackId, withdrawn), profile: post.AuthorId);
+        if (edit == null) db.Updates.Remove(post);
         else edit(post);
-        db.Record(viewer, post.Id, edit == null ? ActivityKind.PostDeleted : ActivityKind.PostEdited, id);
         await db.SaveChangesAsync();
         await tx.CommitAsync();
     }
@@ -430,9 +439,12 @@ public sealed class ProjectService(
             throw new ValidationException("Этот ответ больше недоступен.");
         if (await db.Updates.AnyAsync(u => u.Id == operationId && u.AuthorId == viewer)) return;
 
-        db.Record(viewer, operationId, ActivityKind.PostAdded, id);
+        if (await db.ContentEvents.AnyAsync(e => e.TargetId == operationId && e.Action == nameof(ActivityKind.PostAdded)))
+            throw new ContentChangedException();
+        db.Remember(db.Record(viewer, operationId, ActivityKind.PostAdded, id), "post", operationId, true, profile: viewer);
         if (stage != project.Stage)
-            db.Record(viewer, id, ActivityKind.StageChanged, id, ProjectStageText.Get(stage));
+            db.Remember(db.Record(viewer, id, ActivityKind.StageChanged, id, ProjectStageText.Get(stage)),
+                "project", id, ProjectVersion.Capture(project));
         var completing = stage == ProjectStage.Completed && project.Stage != stage;
         project.Stage = stage;
         project.UpdatedAt = DateTime.UtcNow;

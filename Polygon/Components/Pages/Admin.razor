@@ -31,6 +31,14 @@
             <dialog aria-labelledby="undo-title">
                 <h2 id="undo-title">@UndoCaption(undo)?</h2>
                 <p>@undo.Target @undo.Entry.Detail</p>
+                @if (undo.Entry.Action == nameof(ActivityKind.AccountCreated))
+                {
+                    <p>Пользователь потеряет доступ. Аккаунт можно восстановить через журнал.</p>
+                }
+                @if (undo.Undo == AdminAction.UndoRevision)
+                {
+                    <p>@ActivityJournal.Caption(undo.Entry.Action), @undo.Actor, @undo.Entry.CreatedAt.ToString("dd.MM.yyyy HH:mm:ss") UTC</p>
+                }
                 @if (undo.Undo == AdminAction.RestoreTeam)
                 {
                     <p>Вернутся участники, приглашения и проекты. Капитан снова сможет подтверждать задачи.</p>
@@ -165,6 +173,20 @@
     private static string UndoCaption(AuditRow row) => row.Undo is AdminAction action
         ? action switch
         {
+            AdminAction.UndoRevision => row.Entry.Action switch
+            {
+                nameof(ActivityKind.PostDeleted) => "Восстановить запись блога",
+                nameof(ActivityKind.PostEdited) => "Вернуть предыдущую версию записи",
+                nameof(ActivityKind.PostAdded) => "Снять запись с публикации",
+                nameof(ActivityKind.ProjectEdited) or nameof(AdminAction.EditProject) => "Вернуть предыдущую версию проекта",
+                nameof(ActivityKind.TeamCreated) => "Удалить пустую команду",
+                nameof(ActivityKind.ProjectDeclined) or nameof(ActivityKind.RewardRejected) => "Вернуть заявку на проверку",
+                nameof(ActivityKind.InvitationSent) => "Отозвать приглашение",
+                nameof(ActivityKind.InvitationAccepted) or nameof(ActivityKind.InvitationDeclined) => "Вернуть приглашение в ожидающие",
+                nameof(ActivityKind.TaskAdded) => "Удалить задачу",
+                _ => "Отменить действие"
+            },
+            AdminAction.WithdrawSubmission => "Снять заявку с проверки",
             AdminAction.HideProject => "Скрыть проект",
             AdminAction.HideComment => "Скрыть комментарий",
             _ => AdminControls.Caption(action)
@@ -188,6 +210,9 @@
                 await Rewards.AdjustAsync(entry.TargetId, Guid.NewGuid(), 0, 0,
                     $"Отмена из журнала {entry.Id}", operation, entry.Id);
             else if (row.Undo is not AdminAction inverse) throw new ContentChangedException();
+            else if (inverse == AdminAction.WithdrawSubmission)
+                await Rewards.ModerateAsync(entry.TargetId, false, "Заявка отозвана администратором");
+            else if (inverse == AdminAction.UndoRevision) await Service.UndoRevisionAsync(entry.Id);
             else if (inverse == AdminAction.RestoreTeam) await Service.RestoreTeamAsync(entry.Id);
             else if (inverse is AdminAction.Block or AdminAction.Unblock or AdminAction.RestoreAccount or AdminAction.DeleteAccount)
                 await Service.ChangeAccountAsync(entry.TargetId, inverse, entry.Id);

@@ -46,7 +46,8 @@ public sealed partial class RewardService
             ?? throw new ValidationException("Заявка уже рассмотрена.");
         var project = await db.Projects.SingleOrDefaultAsync(p => p.Id == id && p.IsHidden)
             ?? throw new ValidationException("Проект недоступен.");
-        db.Record(actor, id, approve ? ActivityKind.ProjectPublished : ActivityKind.ProjectDeclined, id);
+        var entry = db.Record(actor, id, approve ? ActivityKind.ProjectPublished : ActivityKind.ProjectDeclined, id);
+        if (!approve) db.Remember(entry, "claim", decision.Id, true);
         decision.ReviewerId = actor;
         decision.ReviewedAt = DateTime.UtcNow;
         decision.Reason = approve ? "Проект опубликован" : Reason(reason);

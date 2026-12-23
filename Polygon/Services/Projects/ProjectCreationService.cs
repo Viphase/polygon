@@ -44,20 +44,20 @@ public sealed class ProjectCreationService(
         var website = ProjectText.Optional(input.Website);
         var trailer = ProjectText.Optional(input.TrailerUrl);
         await using var tx = await db.Database.BeginTransactionAsync();
-        var changed = await db.Projects
-            .Where(p => p.Id == id && p.OwnerId == owner && !p.IsHidden && p.UpdatedAt == version)
-            .ExecuteUpdateAsync(set =>
-            {
-                set.SetProperty(p => p.Title, title)
-                    .SetProperty(p => p.Description, description)
-                    .SetProperty(p => p.Website, website)
-                    .SetProperty(p => p.TrailerUrl, trailer)
-                    .SetProperty(p => p.UpdatedAt, DateTime.UtcNow);
-                if (removeCover || input.Cover != null) set.SetProperty(p => p.Cover, input.Cover);
-            });
-        if (changed != 1)
+        await db.Database.ExecuteSqlInterpolatedAsync($"SELECT id FROM projects WHERE id = {id} FOR UPDATE");
+        var project = await db.Projects.SingleOrDefaultAsync(p => p.Id == id && p.OwnerId == owner &&
+            !p.IsHidden && p.UpdatedAt == version);
+        if (project == null)
             return new(false, ErrorMessage: "Проект изменился или недоступен. Откройте его заново перед сохранением.");
-        db.Record(owner, id, ActivityKind.ProjectEdited, id);
+        bool changeCover = removeCover || input.Cover != null;
+        db.Remember(db.Record(owner, id, ActivityKind.ProjectEdited, id), "project", id,
+            ProjectVersion.Capture(project, changeCover), changeCover ? project.Cover : null);
+        project.Title = title;
+        project.Description = description;
+        project.Website = website;
+        project.TrailerUrl = trailer;
+        if (changeCover) project.Cover = input.Cover;
+        project.UpdatedAt = DateTime.UtcNow;
         await db.SaveChangesAsync();
         await tx.CommitAsync();
         return new(true, id);
@@ -151,7 +151,7 @@ public sealed class ProjectCreationService(
             db.Projects.Add(project);
             db.Record(ownerId, project.Id, ActivityKind.ProjectSubmitted, project.Id);
             foreach (var task in project.Tasks)
-                db.Record(ownerId, task.Id, ActivityKind.TaskAdded, project.Id, task.Title);
+                db.Remember(db.Record(ownerId, task.Id, ActivityKind.TaskAdded, project.Id, task.Title), "task", task.Id, true);
 
             await db.SaveChangesAsync();
             await RewardService.QueueAsync(db, project.Id, project.Id, ownerId, RewardKind.Moderation);

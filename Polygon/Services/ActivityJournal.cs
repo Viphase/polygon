@@ -4,7 +4,7 @@ namespace Polygon.Services;
 
 internal enum ActivityKind
 {
-    AccountCreated, NameChanged, AvatarChanged, AvatarRemoved, PasswordChanged,
+    RevisionUndone, AccountCreated, NameChanged, AvatarChanged, AvatarRemoved, PasswordChanged,
     TeamCreated, TeamDeleted, TeamRestored, InvitationSent, InvitationAccepted, InvitationDeclined,
     ProjectSubmitted, ProjectPublished, ProjectDeclined, ProjectEdited, StageChanged, TrailerChanged,
     TaskAdded, PriorityChanged, AssigneeChanged, TaskStageChanged,
@@ -16,12 +16,12 @@ internal enum ActivityKind
 internal static class ActivityJournal
 {
     // Only metadata goes into the journal. Never copy a deleted post, credential or link.
-    public static void Record(this AppDbContext db, Guid? actor, Guid target, ActivityKind kind,
+    public static AdminEvent Record(this AppDbContext db, Guid? actor, Guid target, ActivityKind kind,
         Guid? projectId = null, string? detail = null, Guid? eventId = null) =>
         db.ContentEvents.Add(new AdminEvent
         {
             Id = eventId ?? Guid.NewGuid(), ActorId = actor, TargetId = target, Action = kind.ToString(), ProjectId = projectId, Detail = detail
-        });
+        }).Entity;
 
     public static string Caption(string action)
     {
@@ -44,6 +44,7 @@ internal static class ActivityJournal
         };
         return Enum.TryParse<ActivityKind>(action, out var kind) ? kind switch
         {
+            ActivityKind.RevisionUndone => "Отменено изменение",
             ActivityKind.AccountCreated => "Регистрация",
             ActivityKind.NameChanged => "Изменено имя",
             ActivityKind.AvatarChanged => "Обновлена фотография",
