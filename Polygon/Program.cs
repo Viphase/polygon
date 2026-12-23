@@ -35,6 +35,7 @@ builder.Services.AddDbContextFactory<AppDbContext>(options =>
 
 // Существующий сервис ленты.
 builder.Services.AddScoped<ProjectService>();
+builder.Services.AddSingleton<ExperienceChanges>();
 builder.Services.AddScoped<RewardService>();
 builder.Services.AddHostedService<SupportRewards>();
 builder.Services.AddScoped<TeamService>();

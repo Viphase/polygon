@@ -14,7 +14,7 @@
         @if (rows.Count == 0 && !busy) { <p>Нет проектов на проверке.</p> }
         @foreach (var row in rows.Take(limit))
         {
-            <article @key="row.Id">
+            <article class="panel" @key="row.Id">
                 <small>@row.Author <span class="ms-2">@ProjectStageText.Get(row.Stage)</span></small>
                 <h3>@row.Title</h3>
                 @if (Moderate)

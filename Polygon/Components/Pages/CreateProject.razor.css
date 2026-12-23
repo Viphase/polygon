@@ -6,11 +6,6 @@
     display:grid;
     grid-template-columns:minmax(0,1fr);
     gap:18px;
-    padding:clamp(16px,4vw,32px);
-    background:var(--paper);
-    border:1px solid var(--line);
-    border-radius:var(--panel-radius);
-    box-shadow:0 6px 24px #28175708;
 }
 .form-panel h2 { margin:0; font-size:21px; flex-wrap:wrap; }
 .form-panel p { font-size:14px; }

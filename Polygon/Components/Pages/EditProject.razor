@@ -1,0 +1,37 @@
+@page "/projects/{Id:guid}/edit"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@inject ProjectService Projects
+
+<PageTitle>Изменить проект | Polygon</PageTitle>
+@if (project is not null)
+{
+    <CreateProject @key="project.Id" Existing="project" />
+}
+else
+{
+    <section class="detail">
+        <a class="back" href="/mine">← Мои проекты</a>
+        <p role="status">@(loading ? "Открываем проект…" : "Проект недоступен для изменения.")</p>
+    </section>
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+    private ProjectFeedItem? project;
+    private bool loading;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (project?.Id == Id) return;
+        var id = Id;
+        loading = true;
+        project = null;
+        try
+        {
+            var result = await Projects.GetOwnedProjectAsync(id);
+            if (id == Id) project = result;
+        }
+        catch (UnauthorizedAccessException) { }
+        finally { if (id == Id) loading = false; }
+    }
+}

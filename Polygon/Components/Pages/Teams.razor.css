@@ -1,25 +1,23 @@
-.creator,article,.invite { border-radius:var(--panel-radius); padding:clamp(18px,2.4vw,28px); }
-.creator { background:color-mix(in srgb,var(--accent) 9%,var(--paper)); margin-bottom:30px; }
-.creator h2 { margin:0 0 18px; }
+.creator { margin-bottom:28px; }
+.creator h2 { margin:0 0 14px; }
 p:not(.validation-message) { color:var(--secondary); margin:10px 0 20px; font-size:15px; }
-h2 { font-size:22px; margin:30px 0 18px; }
+h2 { font-size:22px; margin:28px 0 16px; }
 form,.invite,header,li,li a { display:flex; align-items:center; gap:10px; }
 form,.invite,li { flex-wrap:wrap; }
-input { flex:1 1 140px; }
-form button { flex:auto; }
-.creator form input { flex:1 1 240px; }
-.creator form button { flex:0 1 auto; }
-button,input:not([type=checkbox]) { border-radius:var(--control-radius); padding-inline:18px; }
-.boards { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,350px),1fr)); gap:18px; align-items:start; }
-article,.invite { border:1px solid var(--line); overflow-wrap:anywhere; min-width:0; }
+input { flex:1 1 155px; }
+.creator form input { flex-basis:240px; }
+.boards { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,410px),1fr)); gap:16px; align-items:start; }
 .invite { margin:12px 0; }
 .invite div { margin-right:auto; }
-small { display:block; }
-h3 { margin:0 0 4px; font-size:21px; }
-ul { list-style:none; padding:0; margin:20px 0; }
-li { justify-content:space-between; padding:7px 0; }
-li a { color:var(--ink); font-weight:700; font-size:14px; min-width:0; }
+.invite small { display:block; }
+.team-mark { flex:none; }
+h3 { min-width:0; margin:0; font-size:21px; }
+h4 { font-size:15px; margin:18px 0 6px; font-weight:700; color:var(--secondary); }
+.remove { margin-left:auto; color:var(--muted); flex:none; }
+.remove:hover { color:var(--danger); }
+ul { list-style:none; padding:0; margin:0 0 14px; }
+li { padding:2px 0; gap:4px 10px; }
+li a { color:var(--ink); font-weight:700; font-size:16px; min-width:0; gap:6px; }
 li a:hover { color:var(--accent); }
-img { width:36px; height:36px; border-radius:50%; object-fit:cover; flex:none; }
-.new-project { display:block; font-weight:750; padding-top:16px; margin-top:18px; border-top:1px solid var(--line); }
-@media(max-width:520px) { .creator form button { flex:auto; } }
+.new-project { display:inline-flex; align-items:center; font-size:15px; font-weight:750; margin-top:16px; }
+@media(max-width:440px) { form button { flex:auto; } }

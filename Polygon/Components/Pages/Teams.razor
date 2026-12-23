@@ -4,7 +4,7 @@
 
 <PageTitle>Команды | Polygon</PageTitle>
 <ProfileShell Title="Команды">
-    <section class="creator">
+    <section class="creator panel special">
         <h2>Новая команда</h2>
         <form @onsubmit="CreateAsync" @onsubmit:preventDefault>
             <input aria-label="Название команды" placeholder="Название команды" required minlength="2" maxlength="60"
@@ -19,17 +19,17 @@
     @if (error != null && active == null) { <p role="alert" class="validation-message">@error</p> }
     @if (teams.Any(t => !t.Accepted))
     {
-        <h2>Приглашения</h2>
+        <h2 class="counted">Приглашения <span>@teams.Count(t => !t.Accepted)</span></h2>
         @foreach (var team in teams.Where(t => !t.Accepted))
         {
-            <section class="invite" @key="team.Id">
+            <section class="invite panel" @key="team.Id">
                 <div><strong>@team.Name</strong><small>Приглашает @team.People.FirstOrDefault(p => p.Id == team.OwnerId)?.Name</small></div>
                 <button class="action" disabled="@busy" @onclick="() => RespondAsync(team.Id, true)">Принять</button>
                 <button class="secondary" disabled="@busy" @onclick="() => RespondAsync(team.Id, false)">Отклонить</button>
             </section>
         }
     }
-    <h2>Мои команды <small>@teams.Count(t => t.Accepted)</small></h2>
+    <h2 class="counted">Мои команды <span>@teams.Count(t => t.Accepted)</span></h2>
     @if (!busy && !failed && !teams.Any(t => t.Accepted))
     {
         <p>У вас пока нет команд.</p>
@@ -37,11 +37,19 @@
     <div class="boards">
         @foreach (var team in teams.Where(t => t.Accepted))
         {
-            <article @key="team.Id">
+            <article class="panel" @key="team.Id">
                 <header>
-                    <img width="34" height="38" src="/images/mark.svg" alt="" />
-                    <div><h3>@team.Name</h3><small>Участников @team.People.Count(p => p.Accepted)</small></div>
+                    <img width="30" height="34" class="team-mark" src="/images/mark.svg" alt="" />
+                    <h3>@team.Name</h3>
+                    @if (team.IsOwner)
+                    {
+                        <button class="icon-btn remove" aria-label="Удалить команду" title="Удалить команду"
+                                @onclick="() => { removing = team; error = null; }" disabled="@busy">
+                            <TrashIcon />
+                        </button>
+                    }
                 </header>
+                <h4 class="counted">Участники <span>@team.People.Count(p => p.Accepted)</span></h4>
                 <ul>
                     @foreach (var person in team.People)
                     {
@@ -60,15 +68,33 @@
                                value="@logins.GetValueOrDefault(team.Id)" @oninput="e => logins[team.Id] = e.Value?.ToString() ?? string.Empty" />
                         <button class="secondary" disabled="@busy">Пригласить</button>
                     </form>
-                    @if (active == team.Id && error != null) { <p role="alert" class="validation-message">@error</p> }
+                    @if (removing == null && active == team.Id && error != null) { <p role="alert" class="validation-message">@error</p> }
                 }
                 <a class="new-project" href="/projects/create?team=@team.Id">＋ Создать проект</a>
             </article>
         }
     </div>
+    @if (removing is { } target)
+    {
+        <DeleteConfirmation Title="@($"Удалить команду «{target.Name}»?")" Busy="busy" Error="@error"
+                            Cancel="() => { removing = null; error = null; }" Confirm="() => DeleteAsync(target.Id)">
+            Приглашения исчезнут. Проекты, задачи и доступ участников к ним сохранятся.
+            Подтверждать задачи будут авторы проектов. Восстановить команду нельзя.
+        </DeleteConfirmation>
+    }
 </ProfileShell>
 
 @code {
+    private TeamInfo? removing;
+    private Task DeleteAsync(Guid id) => RunAsync(async () =>
+    {
+        await Service.DeleteAsync(id);
+        logins.Remove(id);
+        teams.RemoveAll(t => t.Id == id);
+        removing = null;
+        active = null;
+    }, id);
+
     private List<TeamInfo> teams = [];
     private readonly Dictionary<Guid, string> logins = [];
     private string name = "";

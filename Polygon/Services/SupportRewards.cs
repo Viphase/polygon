@@ -27,13 +27,14 @@ public sealed class SupportRewards(IServiceScopeFactory scopes, ILogger<SupportR
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var auth = scope.ServiceProvider.GetRequiredService<AuthDbContext>();
+        var rewards = scope.ServiceProvider.GetRequiredService<RewardService>();
         var cutoff = DateTime.UtcNow.AddDays(-1);
         var projects = await db.Interests.Where(i => i.Supported && i.SupportedAt <= cutoff)
             .GroupBy(i => i.ProjectId).Where(g => g.Count() >= 5).Select(g => g.Key).ToListAsync(stoppingToken);
         foreach (var id in projects)
         {
             stoppingToken.ThrowIfCancellationRequested();
-            await RewardService.CheckSupportAsync(db, auth, id);
+            await rewards.CheckSupportAsync(db, auth, id);
             db.ChangeTracker.Clear();
         }
     }

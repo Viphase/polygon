@@ -6,7 +6,7 @@ using Polygon.Data.Auth;
 namespace Polygon.Services;
 
 public sealed partial class RewardService(IDbContextFactory<AppDbContext> factory,
-    CurrentAccountService current, AdminService admin)
+    CurrentAccountService current, AdminService admin, ExperienceChanges experience)
 {
     // Serialize only reward decisions. The lock also covers quotas across different projects.
     private static Task LockAsync(AppDbContext db)
@@ -32,6 +32,14 @@ public sealed partial class RewardService(IDbContextFactory<AppDbContext> factor
         }
     }
 
+    internal static async Task WithdrawUpdateAsync(AppDbContext db, Guid postId)
+    {
+        await LockAsync(db);
+        var claim = await db.RewardClaims.SingleOrDefaultAsync(c => c.Kind == RewardKind.Update &&
+            c.SourceId == postId && c.Status == RewardStatus.Pending);
+        if (claim != null) await DecideAsync(db, claim, null, false, "Автор удалил запись");
+    }
+
     public async Task MarkAsync(Guid feedbackId, RewardKind kind)
     {
         if (!RewardRules.Reviews.Contains(kind)) throw new ValidationException("Выберите вид помощи.");
@@ -45,6 +53,7 @@ public sealed partial class RewardService(IDbContextFactory<AppDbContext> factor
         await QueueAsync(db, feedback.ProjectId, feedback.Id, feedback.AuthorId, kind, viewer);
         await db.SaveChangesAsync();
         await tx.CommitAsync();
+        experience.Publish(db);
     }
 
     private static async Task<bool> LimitedAsync(AppDbContext db, RewardClaim claim)
@@ -132,7 +141,7 @@ public sealed partial class RewardService(IDbContextFactory<AppDbContext> factor
         db.RewardEntries.Add(entry);
     }
 
-    internal static async Task CheckSupportAsync(AppDbContext db, AuthDbContext auth, Guid projectId)
+    internal async Task CheckSupportAsync(AppDbContext db, AuthDbContext auth, Guid projectId)
     {
         await using var tx = await db.Database.BeginTransactionAsync();
         await LockAsync(db);
@@ -156,5 +165,6 @@ public sealed partial class RewardService(IDbContextFactory<AppDbContext> factor
             await db.SaveChangesAsync();
         }
         await tx.CommitAsync();
+        experience.Publish(db);
     }
 }

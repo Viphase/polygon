@@ -24,7 +24,7 @@
     {
         @foreach (var group in Tasks.GroupBy(t => t.Item.Stage == WorkStage.Completed))
         {
-            <h2 class="mt-4">@(group.Key ? "Выполнены" : "Активные") <small>@group.Count()</small></h2>
+            <h2 class="mt-4 counted">@(group.Key ? "Выполнены" : "Активные") <span>@group.Count()</span></h2>
             @foreach (var row in group)
             {
                 var item = row.Item;

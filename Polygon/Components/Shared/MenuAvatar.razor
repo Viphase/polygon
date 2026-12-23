@@ -1,4 +1,6 @@
+@implements IDisposable
 @inject ProfileService Profiles
+@inject ExperienceChanges Experience
 @if (header != null)
 {
     <RankedAvatar Id="header.Id" Experience="header.Experience" Size="48" />
@@ -12,7 +14,20 @@ else
     private ProfileHeader? header;
     protected override async Task OnInitializedAsync()
     {
+        if (RendererInfo.IsInteractive) Experience.Changed += OnExperienceChanged;
         try { header = await Profiles.GetHeaderAsync(); }
         catch (UnauthorizedAccessException) { header = null; }
     }
+
+    private void OnExperienceChanged(Guid id, long value)
+    {
+        if (header?.Id != id) return;
+        _ = InvokeAsync(() =>
+        {
+            header = header with { Experience = value };
+            StateHasChanged();
+        });
+    }
+
+    public void Dispose() => Experience.Changed -= OnExperienceChanged;
 }

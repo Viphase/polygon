@@ -14,38 +14,63 @@ public sealed class ProjectCreationService(
     IDbContextFactory<AppDbContext> dbFactory,
     ILogger<ProjectCreationService> logger, CurrentAccountService account)
 {
-    public async Task<ProjectCreationResult> CreateAsync(
-        CreateProjectInput input)
+    private static string? ValidateDetails(CreateProjectInput input)
     {
-        // 1. Проверяем данные формы.
         string title = input.Title?.Trim() ?? "";
-        string description = input.Description?.Trim() ?? "";
-        string? helpNeeded = input.HelpNeeded?.Trim();
 
         if (title.Length is < 3 or > 150)
         {
-            return new(false, ErrorMessage:
-                "Название должно содержать от 3 до 150 символов.");
+            return "Название должно содержать от 3 до 150 символов.";
         }
 
         var errors = new List<ValidationResult>();
         if (!Validator.TryValidateObject(input, new ValidationContext(input), errors, validateAllProperties: true))
-            return new(false, ErrorMessage: errors[0].ErrorMessage);
+            return errors[0].ErrorMessage ?? "Проверьте данные проекта.";
 
-        if (string.IsNullOrWhiteSpace(helpNeeded))
-        {
-            helpNeeded = null;
-        }
+        if (input.Cover is { } bytes &&
+            (bytes.Length > 2_000_000 || bytes is not [0xff, 0xd8, 0xff, ..]))
+            return "Не удалось прочитать обложку.";
+
+        return null;
+    }
+
+    public async Task<ProjectCreationResult> EditAsync(Guid id, DateTime version, CreateProjectInput input, bool removeCover)
+    {
+        if (ValidateDetails(input) is { } problem) return new(false, ErrorMessage: problem);
+        var owner = await account.RequireUserIdAsync();
+        await using var db = await dbFactory.CreateDbContextAsync();
+        var title = input.Title.Trim();
+        var description = input.Description.Trim();
+        var website = ProjectText.Optional(input.Website);
+        var trailer = ProjectText.Optional(input.TrailerUrl);
+        var changed = await db.Projects
+            .Where(p => p.Id == id && p.OwnerId == owner && !p.IsHidden && p.UpdatedAt == version)
+            .ExecuteUpdateAsync(set =>
+            {
+                set.SetProperty(p => p.Title, title)
+                    .SetProperty(p => p.Description, description)
+                    .SetProperty(p => p.Website, website)
+                    .SetProperty(p => p.TrailerUrl, trailer)
+                    .SetProperty(p => p.UpdatedAt, DateTime.UtcNow);
+                if (removeCover || input.Cover != null) set.SetProperty(p => p.Cover, input.Cover);
+            });
+        return changed == 1 ? new(true, id) :
+            new(false, ErrorMessage: "Проект изменился или недоступен. Откройте его заново перед сохранением.");
+    }
+
+    public async Task<ProjectCreationResult> CreateAsync(
+        CreateProjectInput input)
+    {
+        if (ValidateDetails(input) is { } problem) return new(false, ErrorMessage: problem);
+        var title = input.Title.Trim();
+        var description = input.Description.Trim();
+        var helpNeeded = ProjectText.Optional(input.HelpNeeded);
 
         if (helpNeeded is null && !string.IsNullOrWhiteSpace(input.HelpUrl))
             return new(false, ErrorMessage: "Добавьте вопрос к ссылке на опрос.");
 
         if (!Enum.IsDefined(input.Stage))
             return new(false, ErrorMessage: "Выберите этап проекта.");
-
-        if (input.Cover is { } bytes &&
-            (bytes.Length > 2_000_000 || bytes is not [0xff, 0xd8, 0xff, ..]))
-            return new(false, ErrorMessage: "Не удалось прочитать обложку.");
 
         var ownerId = await account.RequireUserIdAsync();
         if (ownerId == Guid.Empty)

@@ -64,5 +64,6 @@ public sealed partial class RewardService
         }
         await db.SaveChangesAsync();
         await tx.CommitAsync();
+        experience.Publish(db);
     }
 }

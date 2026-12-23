@@ -1,0 +1,93 @@
+@using System.ComponentModel.DataAnnotations
+@inject ProjectService Projects
+@inject ILogger<BlogEntry> Logger
+
+<article class="entry panel" id="post-@Post.Id">
+    <header>
+        <a href="/profiles/@Post.AuthorId">@Post.Author</a>
+        <a class="permalink" href="#post-@Post.Id">@Post.CreatedAt.AddHours(3).ToString("d MMMM yyyy", Culture)</a>
+        <span>@ProjectStageText.Get(Post.Stage)</span>
+        @if (CanEdit && !editing)
+        {
+            <div class="tools">
+                <button class="icon-btn" aria-label="Изменить запись" title="Изменить запись" @onclick="Edit"><EditIcon /></button>
+                <button class="icon-btn remove" aria-label="Удалить запись" title="Удалить запись" @onclick="Remove"><TrashIcon /></button>
+            </div>
+        }
+    </header>
+    @if (editing)
+    {
+        <form @onsubmit="Save" @onsubmit:preventDefault>
+            <label>Заголовок<input @bind="headline" maxlength="120" /></label>
+            <label>Текст записи<textarea required @bind="body" maxlength="3000"></textarea></label>
+            <label>Ссылка на материал<input type="url" @bind="link" maxlength="2048" placeholder="https://" /></label>
+            @if (error != null) { <div role="alert" class="validation-message">@error</div> }
+            <div class="controls">
+                <button class="action" disabled="@busy">Сохранить</button>
+                <button class="secondary" disabled="@busy" type="button" @onclick="() => editing = false">Отмена</button>
+            </div>
+        </form>
+    }
+    else
+    {
+        @if (Post.Headline != null) { <h3>@Post.Headline</h3> }
+        <p class="body-text">@Post.Body</p>
+        @if (Post.Link != null) { <a class="resource" href="@Post.Link" target="_blank" rel="noopener noreferrer">Открыть материал ↗</a> }
+        @if (HasFeedback) { <a class="resource" href="#feedback-@Post.FeedbackId">Исходное сообщение</a> }
+    }
+    @if (removing)
+    {
+        <DeleteConfirmation Title="Удалить запись?" Busy="busy" Error="@error" Cancel="() => removing = false" Confirm="Save">
+            Запись исчезнет из блога. Этап проекта останется прежним. Заявка на награду за запись закроется, если она ещё на проверке.
+        </DeleteConfirmation>
+    }
+</article>
+
+@code {
+    [Parameter, EditorRequired] public BlogPost Post { get; set; } = default!;
+    [Parameter] public Guid ProjectId { get; set; }
+    [Parameter] public bool CanEdit { get; set; }
+    [Parameter] public bool HasFeedback { get; set; }
+    [Parameter] public EventCallback Changed { get; set; }
+    private static readonly System.Globalization.CultureInfo Culture = System.Globalization.CultureInfo.GetCultureInfo("ru-RU");
+    private bool editing, removing, busy;
+    private string? headline, link, error;
+    private string body = "";
+    private BlogPost original = default!;
+
+    private void Edit()
+    {
+        original = Post;
+        (headline, body, link) = (Post.Headline, Post.Body, Post.Link);
+        error = null;
+        editing = true;
+    }
+
+    private void Remove()
+    {
+        original = Post;
+        error = null;
+        removing = true;
+    }
+
+    private async Task Save()
+    {
+        if (busy || (!editing && !removing)) return;
+        busy = true;
+        try
+        {
+            if (removing) await Projects.DeletePostAsync(ProjectId, original);
+            else await Projects.EditPostAsync(ProjectId, original, body, headline, link);
+            editing = removing = false;
+            await Changed.InvokeAsync();
+        }
+        catch (ValidationException ex) { error = ex.Message; }
+        catch (UnauthorizedAccessException) { error = "Запись недоступна. Обновите страницу."; }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Ошибка изменения записи {Id}", Post.Id);
+            error = "Не удалось сохранить изменения. Попробуйте ещё раз.";
+        }
+        finally { busy = false; }
+    }
+}

@@ -32,6 +32,7 @@ public sealed partial class RewardService
         await DecideAsync(db, claim, actor, approve, Reason(reason));
         await db.SaveChangesAsync();
         await tx.CommitAsync();
+        experience.Publish(db);
         return claim.Status;
     }
 
@@ -80,6 +81,7 @@ public sealed partial class RewardService
         Apply(db, profile, entry);
         await db.SaveChangesAsync();
         await tx.CommitAsync();
+        experience.Publish(db);
     }
 
     public async Task<RewardReport> ReportAsync(Guid? id, RewardStatus status, int page, RewardKind? kind,

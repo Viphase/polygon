@@ -5,8 +5,7 @@
     gap:26px clamp(22px,3vw,40px);
 }
 .overview { min-width:0; }
-.overview h1 { font-size:clamp(28px,4vw,40px); }
-.overview .hero-cover { display:block; width:min(100%,var(--cover-width,100%)); height:auto; max-height:none; margin-inline:auto; background:none; }
+.overview .hero-cover { display:block; width:min(100%,var(--cover-width,100%)); height:auto; max-height:min(48svh,460px); margin-inline:auto; background:none; }
 video { width:100%; aspect-ratio:16/9; background:#141318; border-radius:var(--panel-radius); }
 .resources, .actions { display:flex; flex-wrap:wrap; align-items:center; gap:12px 20px; }
 .resources:not(:empty) { margin-top:14px; font-size:15px; font-weight:700; }
@@ -14,18 +13,15 @@ video { width:100%; aspect-ratio:16/9; background:#141318; border-radius:var(--p
 .edit-link { color:var(--muted); font-weight:650; }
 .edit-link:hover { color:var(--accent); }
 aside { grid-area:1 / 2 / span 2; display:grid; gap:20px; grid-template-columns:minmax(0,1fr); }
-.people { padding:clamp(16px,2.2vw,24px); border:1px solid var(--line); border-radius:var(--panel-radius); }
 .people h2 { font-size:20px; margin-bottom:12px; }
 .people a { display:flex; align-items:center; gap:8px; font-size:15px; margin-block:6px; font-weight:650; }
 .people small { display:block; margin-top:14px; }
-.progress-label { display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; border-top:1px solid var(--line); padding-top:16px; margin:18px 0 10px; font-size:14px; }
+.progress-label { display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; margin:18px 0 10px; font-size:14px; }
 .task-progress { margin:0; }
 .discussion { min-width:0; grid-column:1; }
-.discussion section + section { margin-top:36px; border-top:1px solid var(--line); padding-top:26px; }
+.discussion section + section { margin-top:36px; }
 .discussion h2 { margin-bottom:18px; }
-.discussion h3 { font-size:19px; margin:10px 0; }
 .publish summary { font-size:15px; font-weight:700; }
-.publish form { padding:clamp(14px,3vw,24px); border-radius:var(--panel-radius); background:var(--subtle); }
 form { grid-template-columns:minmax(0,1fr); }
 form > button { justify-self:start; }
 @media (max-width:800px) {
@@ -38,23 +34,21 @@ form > button { justify-self:start; }
 .project-heading { display:flex; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:22px; }
 .project-heading h1 { flex:1 1 170px; min-width:0; margin:0; line-height:1.13; font-size:clamp(26px,2.4vw,36px); }
 .project-heading .actions { margin:0 0 0 auto; gap:10px; }
-.people a small { margin:0 0 0 auto; }
+.people a small { margin:0; }
 #tasks { margin-top:16px; }
-#tasks .task-card { position:relative; border:none; box-shadow:none; padding:16px 0 0; border-top:1px solid var(--line); border-radius:0; }
+#tasks .task-card { position:relative; padding:14px; }
 #tasks .task-title { padding-right:42px; margin-bottom:4px; font-size:16px; }
 #tasks .task-edit { padding-top:14px; }
 .edit-task[aria-expanded=true] { color:var(--paper); background:var(--button); }
-.edit-task { color:var(--accent); position:absolute; right:0; top:10px; display:grid; place-items:center; width:36px; height:36px; border-radius:var(--control-radius); background:var(--subtle); }
-.edit-task svg { width:18px; height:18px; stroke:currentColor; stroke-width:1.8; fill:none; }
+.edit-task { color:var(--accent); position:absolute; right:8px; top:10px; display:grid; place-items:center; width:36px; height:36px; border-radius:var(--control-radius); background:var(--subtle); }
+.edit-task ::deep svg { width:18px; height:18px; stroke:currentColor; stroke-width:1.8; fill:none; }
 #tasks .task-draft { padding:12px; }
 @media(min-width:801px) {
     .detail-grid { grid-template-rows:auto 1fr; }
     .detail:has(.portrait-cover) { max-width:min(100%,960px); }
-    .overview:has(.portrait-cover),.detail-grid:has(.portrait-cover) .discussion { width:min(100%,max(390px,var(--cover-width,100%))); margin-inline:auto; }
+    .overview:has(.portrait-cover),.detail-grid:has(.portrait-cover) .discussion { width:min(100%,max(520px,var(--cover-width,100%))); margin-inline:auto; }
 }
 
-.entry .permalink { margin-right:12px; }
-.entry .permalink + a { margin-right:12px; }
 @media(max-width:600px) {
     .project-heading h1 { font-size:26px; }
 }

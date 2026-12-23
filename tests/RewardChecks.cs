@@ -47,6 +47,7 @@ var state = new Session();
 services.AddSingleton<AuthenticationStateProvider>(state);
 services.AddScoped<CurrentAccountService>();
 services.AddScoped<AdminService>();
+services.AddSingleton<ExperienceChanges>();
 services.AddScoped<RewardService>();
 services.AddScoped<TeamService>();
 services.AddSingleton<SupportRewards>();
@@ -102,6 +103,8 @@ var member = await Create("member");
 Check((await manager.AddToRoleAsync(admin, "Administrator")).Succeeded, "role");
 var rewards = sp.GetRequiredService<RewardService>();
 var projects = sp.GetRequiredService<ProjectService>();
+var balances = new Dictionary<Guid, long>();
+sp.GetRequiredService<ExperienceChanges>().Changed += (user, value) => balances[user] = value;
 state.User = await sign.CreateUserPrincipalAsync(owner);
 var result = await sp.GetRequiredService<ProjectCreationService>().CreateAsync(new() {
     Title = "Проверка проекта", Description = "Проверяем систему наград на тестовом проекте с командой из двух человек" });
@@ -112,6 +115,7 @@ await Denied(() => rewards.ModerateAsync(id,true,""));
 state.User = await sign.CreateUserPrincipalAsync(admin);
 await rewards.ModerateAsync(id,true,"");
 await Denied(() => rewards.ModerateAsync(id,true,""));
+Check(balances.GetValueOrDefault(owner.Id) == 100, "notify open profile menus");
 Check(await db.RewardEntries.CountAsync(e => e.ProfileId == owner.Id && e.Experience == 100 && e.Vertices == 50) == 1,"publication");
 state.User = await sign.CreateUserPrincipalAsync(owner);
 db.ProjectMembers.Add(new ProjectMember { ProjectId = id, ProfileId = member.Id, TeamRole = "Member" });
@@ -229,6 +233,51 @@ await projects.PublishAsync(own,"Запись",ProjectStage.InProgress,null,Guid
 var ownUpdate = await db.RewardClaims.SingleAsync(c => c.ProjectId == own && c.Kind == RewardKind.Update);
 await rewards.ReviewAsync(ownUpdate.Id,true,"Свой проект");
 Check(await db.RewardEntries.AnyAsync(e => e.ClaimId == ownUpdate.Id && e.ProfileId == admin.Id),"own approval");
+var original = (await projects.GetProjectAsync(own))!.Updates.Single();
+await projects.DeletePostAsync(own,original);
+Check(await db.RewardEntries.AnyAsync(e => e.ClaimId == ownUpdate.Id), "preserve ledger");
+var pendingId = Guid.NewGuid();
+await projects.PublishAsync(own,"Черновая версия",ProjectStage.InProgress,null,pendingId);
+var pending = (await projects.GetProjectAsync(own))!.Updates.Single();
+var editable = (await projects.GetOwnedProjectAsync(own))!;
+var changes = new CreateProjectInput { Title = "Новое название", Description = draft.Description,
+    Website = "https://example.org", Cover = [0xff,0xd8,0xff,0xd9] };
+state.User = await sign.CreateUserPrincipalAsync(member);
+Check(await projects.GetOwnedProjectAsync(own) == null &&
+    !(await creation.EditAsync(own,editable.UpdatedAt,changes,false)).Succeeded, "owner only");
+await Denied(() => projects.DeletePostAsync(own,pending));
+await Denied(() => projects.EditPostAsync(own,pending,"Чужой текст",null,null));
+await Denied(() => teams.DeleteAsync(team));
+state.User = await sign.CreateUserPrincipalAsync(admin);
+await Denied(() => projects.EditPostAsync(own,pending,"Заголовок",null,"http://example.org"));
+await projects.EditPostAsync(own,pending,"Новая версия","Новости","https://example.org");
+await Denied(() => projects.DeletePostAsync(own,pending));
+var revised = (await projects.GetProjectAsync(own))!.Updates.Single();
+Check(revised.Id == pendingId && revised.Headline == "Новости" && revised.Body == "Новая версия", "post edit");
+await projects.DeletePostAsync(own,revised);
+Check(await db.RewardClaims.AnyAsync(c => c.SourceId == pendingId && c.Status == RewardStatus.Rejected)
+    && !await db.Updates.AnyAsync(u => u.Id == pendingId), "withdraw pending claim");
+changes.Description = "Коротко";
+Check(!(await creation.EditAsync(own,editable.UpdatedAt,changes,false)).Succeeded, "description length");
+changes.Description = draft.Description;
+Check((await creation.EditAsync(own,editable.UpdatedAt,changes,false)).Succeeded, "project edit");
+Check(!(await creation.EditAsync(own,editable.UpdatedAt,changes,true)).Succeeded, "stale project");
+var saved = (await projects.GetOwnedProjectAsync(own))!;
+Check(saved.HasCover && saved.Title == changes.Title && saved.Website == changes.Website &&
+    saved.TeamName == "Studio" && saved.Stage == ProjectStage.InProgress, "preserve ownership and stage");
+changes.Cover = null;
+Check((await creation.EditAsync(own,saved.UpdatedAt,changes,true)).Succeeded &&
+    !(await projects.GetOwnedProjectAsync(own))!.HasCover, "remove cover");
+await teams.InviteAsync(team,"helper");
+await teams.DeleteAsync(team);
+await Denied(() => teams.DeleteAsync(team));
+Check(!await db.TeamMembers.AnyAsync(m => m.TeamId == team) && !await db.Projects.AnyAsync(p => p.TeamId == team)
+    && await db.Projects.AnyAsync(p => p.Id == refused && p.IsHidden), "remove team and invitations");
+state.User = await sign.CreateUserPrincipalAsync(member);
+var retained = (await projects.GetProjectAsync(teamProject))!;
+Check(retained.Project.CanConfirm && retained.Tasks.Single().AssigneeId == member.Id &&
+    (await projects.GetProjectAsync(own))!.Project.CanEdit, "retain assignments and project membership");
+Console.WriteLine("PASS edit project, blog, team removal, live balance");
 Console.WriteLine("PASS migration, ranks, privacy, authorization, concurrency, limits, task, project, ledger");
 sealed class Session : AuthenticationStateProvider
 {

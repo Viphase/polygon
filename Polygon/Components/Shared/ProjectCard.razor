@@ -1,11 +1,14 @@
-<article class="work @(Row ? "row-work" : "")">
+<article class="panel work @(Row ? "row-work" : "")">
     <a class="work-link" href="/projects/@Project.Id">
         @if (Project.HasCover)
         {
             <img class="cover" src="/projects/@Project.Id/cover" alt="" loading="lazy" />
         }
         <div class="copy">
-            <div class="stage">@ProjectStageText.Get(Project.Stage)</div>
+            <div class="stage">
+                @ProjectStageText.Get(Project.Stage)
+                @if (Project.TeamName != null) { <span>Команда «@Project.TeamName»</span> }
+            </div>
             <h2>@Project.Title</h2>
             @if (ShowNews && Project.LatestNews is not null)
             {
@@ -18,12 +21,21 @@
         </div>
     </a>
     <div class="byline">
-        <span class="author">@if (Project.TeamName is null) { <RankedAvatar Id="Project.OwnerId" Size="30" Badge="false" Experience="Project.OwnerExperience" /> } @(Project.TeamName is null ? Project.OwnerName : $"Команда «{Project.TeamName}»")</span>
+        <a class="author" href="/profiles/@Project.OwnerId">
+            <RankedAvatar Id="Project.OwnerId" Size="@(Row ? 44 : 34)" Badge="Row" Experience="Project.OwnerExperience" />
+            <span>@Project.OwnerName</span>
+        </a>
         <a class="comments" href="/projects/@Project.Id#comments" aria-label="Отзывы: @Project.FeedbackCount">
             <svg viewBox="0 0 24 24"><path d="M21 11.5a9 8.5 0 0 1-9 8.5 11 11 0 0 1-4-.8L3 21l1.5-4.8A8 8 0 0 1 3 11.5a9 8.5 0 0 1 18 0Z"/></svg>
             @Project.FeedbackCount
         </a>
         <SupportButton Project="Project" />
+        @if (Row && Project.IsOwner)
+        {
+            <a class="secondary edit-project" aria-label="Изменить проект" title="Изменить проект" href="/projects/@Project.Id/edit">
+                <EditIcon /><span>Изменить проект</span>
+            </a>
+        }
     </div>
 </article>
 

@@ -109,7 +109,7 @@
             if (!target.matches(".hero-cover") || !target.naturalHeight) return;
             const ratio = target.naturalWidth / target.naturalHeight;
             target.classList.toggle("portrait-cover", ratio <= 1.1);
-            this.style.setProperty("--cover-width", "min(" + (74 * ratio) + "vh," + (640 * ratio) + "px)");
+            this.style.setProperty("--cover-width", "min(" + (48 * ratio) + "svh," + (460 * ratio) + "px)");
         }
 
         disconnectedCallback() {

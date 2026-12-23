@@ -44,11 +44,11 @@
                         }
                     </div>
                 </header>
+                <p class="body-text">@p.Description</p>
                 @if (p.HasCover)
                 {
                     <img class="hero-cover" src="/projects/@Id/cover" alt="" />
                 }
-                <p class="body-text">@p.Description</p>
                 @if (playing && p.TrailerUrl is string video && DirectVideo(video))
                 {
                     <video controls playsinline autoplay src="@video" aria-label="Трейлер проекта"></video>
@@ -89,7 +89,7 @@
                 }
             </section>
             <aside>
-                <section class="people">
+                <section class="panel people">
                     <h2>@(p.TeamName ?? (details.Members.Count > 1 ? "Команда" : "Автор"))</h2>
                     @foreach (var person in details.Members)
                     {
@@ -132,7 +132,7 @@
                                     <button type="button" class="edit-task" aria-label="Изменить задачу" title="Изменить задачу"
                                             aria-expanded="@(editingTask == item.Id ? "true" : "false")"
                                             @onclick="() => editingTask = editingTask == item.Id ? null : item.Id">
-                                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16 12-12a2.8 2.8 0 0 1 4 4L8 20l-5 1zM14 6l4 4"/></svg>
+                                        <EditIcon />
                                     </button>
                                     @if (editingTask == item.Id)
                                     {
@@ -162,7 +162,7 @@
                         {
                             <details class="publish" @key="updateId">
                                 <summary>Добавить запись</summary>
-                                <form @onsubmit="Publish" @onsubmit:preventDefault>
+                                <form class="panel special" @onsubmit="Publish" @onsubmit:preventDefault>
                                     <label>Заголовок
                                         <input @bind="headline" maxlength="120" />
                                     </label>
@@ -202,26 +202,14 @@
                         }
                         @foreach (var update in details.Updates)
                         {
-                            <article class="entry" id="post-@update.Id">
-                                <small><a class="permalink" href="#post-@update.Id">@Date(update.CreatedAt)</a> <a href="/profiles/@update.AuthorId">@update.Author</a> @ProjectStageText.Get(update.Stage)</small>
-                                @if (update.Headline != null) { <h3>@update.Headline</h3> }
-                                <p class="body-text">@update.Body</p>
-                                <div class="resources">
-                                    @if (update.Link != null)
-                                    {
-                                        <a href="@update.Link" target="_blank" rel="noopener noreferrer">Открыть материал ↗</a>
-                                    }
-                                    @if (update.FeedbackId is Guid original && messages.Any(m => m.Id == original))
-                                    {
-                                        <a href="#feedback-@original">Исходное сообщение</a>
-                                    }
-                                </div>
-                            </article>
+                            <BlogEntry Post="update" ProjectId="Id" CanEdit="@(p.CanEdit && update.IsAuthor)"
+                                       HasFeedback="messages.Any(m => m.Id == update.FeedbackId)"
+                                       Changed="RefreshAsync" @key="update.Id" />
                         }
                     </section>
                 }
                 <section id="comments">
-                    <h2>Отзывы <small>@details.Comments.Count</small></h2>
+                    <h2 class="counted">Отзывы <span>@details.Comments.Count</span></h2>
                     @if (signedIn)
                     {
                         <form @onsubmit="Comment" @onsubmit:preventDefault>

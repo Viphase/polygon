@@ -3,7 +3,7 @@
 @inject NavigationManager Navigation
 @inject ILogger<ProjectHelp> Logger
 
-<section id="help" class="help-panel">
+<section id="help" class="help-panel panel special">
     @if (Project.HelpId is Guid current)
     {
         <h2>Нужна помощь</h2>
@@ -68,7 +68,7 @@
     @if (sent) { <p role="status">Отклик опубликован</p> }
     @foreach (var group in Details.Responses.GroupBy(m => m.HelpId).OrderByDescending(g => g.Key == Project.HelpId))
     {
-        <h3>@(group.Key == Project.HelpId ? "Отклики" : "Набор закрыт") <small>@group.Count()</small></h3>
+        <h3 class="counted">@(group.Key == Project.HelpId ? "Отклики" : "Набор закрыт") <span>@group.Count()</span></h3>
         @if (group.Key != Project.HelpId) { <p class="body-text">@group.First().HelpTopic</p> }
         @foreach (var message in group)
         {

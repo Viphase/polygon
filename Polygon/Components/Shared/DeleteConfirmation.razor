@@ -1,0 +1,20 @@
+<admin-confirmation>
+    <dialog aria-labelledby="delete-title">
+        <h2 id="delete-title">@Title</h2>
+        <p>@ChildContent</p>
+        @if (Error != null) { <p role="alert" class="validation-message">@Error</p> }
+        <div class="buttons">
+            <button type="button" class="secondary" disabled="@Busy" data-cancel @onclick="Cancel" autofocus>Отмена</button>
+            <button type="button" class="action" disabled="@Busy" @onclick="Confirm">Удалить</button>
+        </div>
+    </dialog>
+</admin-confirmation>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public RenderFragment? ChildContent { get; set; }
+    [Parameter, EditorRequired] public EventCallback Cancel { get; set; }
+    [Parameter, EditorRequired] public EventCallback Confirm { get; set; }
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public string? Error { get; set; }
+}

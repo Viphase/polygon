@@ -39,6 +39,22 @@ public sealed class TeamService(IDbContextFactory<AppDbContext> factory, Current
         return team.Id;
     }
 
+    public async Task DeleteAsync(Guid teamId)
+    {
+        var viewer = await account.RequireUserIdAsync();
+        await using var db = await factory.CreateDbContextAsync();
+        await using var tx = await db.Database.BeginTransactionAsync();
+        await LockAsync(db, teamId);
+        if (!await db.Teams.AnyAsync(t => t.Id == teamId && t.OwnerId == viewer))
+            throw new UnauthorizedAccessException();
+
+        // Project membership and task assignments survive dissolution, including pending projects.
+        await db.Projects.Where(p => p.TeamId == teamId)
+            .ExecuteUpdateAsync(set => set.SetProperty(p => p.TeamId, (Guid?)null));
+        await db.Teams.Where(t => t.Id == teamId).ExecuteDeleteAsync();
+        await tx.CommitAsync();
+    }
+
     public async Task InviteAsync(Guid teamId, string login)
     {
         var id = await account.RequireUserIdAsync();

@@ -1,0 +1,8 @@
+header, .controls { display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; }
+header { color:var(--muted); font-size:13px; font-weight:600; margin-bottom:10px; }
+header a:first-child { font-size:15px; font-weight:700; }
+.tools { display:flex; margin-left:auto; }
+.remove:hover { color:var(--danger); }
+h3 { font-size:19px; margin:0 0 10px; }
+.resource { display:inline-block; margin:12px 14px 0 0; font-size:14px; font-weight:700; }
+form { grid-template-columns:minmax(0,1fr); }
