@@ -5,9 +5,11 @@ namespace Polygon.Services;
 public readonly record struct Rank(int Level, int Tier, string Name, long Earned, int Required)
 {
     public int Percent => Required == 0 ? 100 : (int)(100 * Earned / Required);
+    private static readonly int[] steps = [0,100,300,600,1000,1600,2500,4000,6000,10000];
+    public static int MinimumXp(int level) => steps[level - 1];
+
     public static Rank From(long xp)
     {
-        int[] steps = [0,100,300,600,1000,1600,2500,4000,6000,10000];
         string[] names = ["Point","Vector","Facet","Sector","Spire","Apex"];
         var level = Array.FindLastIndex(steps, x => x <= Math.Max(0, xp)) + 1;
         return level == steps.Length ? new(level, 5, names[5], xp, 0)
@@ -41,6 +43,6 @@ public static class RewardRules
         RewardKind.Feedback => "Полезный отзыв", RewardKind.Bug => "Найденная ошибка",
         RewardKind.Testing => "Тестирование", RewardKind.Adjustment => "Корректировка",
         RewardKind.Reversal => "Отмена", RewardKind.Freeze => "Заморозка расходов",
-        RewardKind.Unfreeze => "Разморозка расходов", _ => $"Поддержка от {Threshold(kind)} участников"
+        RewardKind.Purchase => "Покупка", RewardKind.Unfreeze => "Разморозка расходов", _ => $"Поддержка от {Threshold(kind)} участников"
     };
 }

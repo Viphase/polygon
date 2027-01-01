@@ -3,7 +3,7 @@ namespace Polygon.Data;
 public enum RewardKind
 {
     Publication, Update, Completion, Task, Feedback, Bug, Testing,
-    Support5, Support10, Support25, Support50, Adjustment, Reversal, Freeze, Unfreeze, Moderation
+    Support5, Support10, Support25, Support50, Adjustment, Reversal, Freeze, Unfreeze, Moderation, Purchase
 }
 
 public enum RewardStatus { Pending, Granted, Rejected, Reversed }
@@ -28,6 +28,7 @@ public sealed class RewardClaim
 public sealed class RewardEntry
 {
     public Guid Id { get; set; } = Guid.NewGuid();
+    public string? ItemCode { get; set; }
     public Guid? ClaimId { get; set; }
     public Guid? ReversesId { get; set; }
     public Guid ProfileId { get; set; }

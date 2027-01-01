@@ -54,7 +54,7 @@
                     @foreach (var person in team.People)
                     {
                         <li>
-                            <a href="/profiles/@person.Id"><RankedAvatar Id="person.Id" Experience="person.Experience" />@person.Name</a>
+                            <a href="/profiles/@person.Id"><RankedAvatar Frame="@person.Frame" Id="person.Id" Experience="person.Experience" />@person.Name</a>
                             @if (!person.Accepted) { <small>Приглашён</small> }
                             else if (person.Id == team.OwnerId) { <small>Капитан</small> }
                             else { <small>Участник</small> }

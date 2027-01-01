@@ -1,17 +1,21 @@
 <span class="ranked" style="--diameter:@(Size)px" title="Уровень @rank.Level">
     <img src="@(Preview ?? $"/profiles/{Id}/avatar")" alt="" loading="lazy" />
+    @if (usePurchasedFrame)
+    {
+        <img class="shop-frame" alt="" src="/images/shop/@(Frame).svg" />
+    }
     <svg viewBox="0 0 120 120" aria-hidden="true">
         <defs>
             <linearGradient id="@gradient" x2=".7" y2="1">
                 <stop stop-color="@highlight" /><stop offset="1" stop-color="@color" />
             </linearGradient>
         </defs>
-        @if (tier == 0)
+        @if (!usePurchasedFrame && tier == 0)
         {
             <circle cx="60" cy="60" r="43" stroke="@color" stroke-width="4" fill="none" />
             <circle cx="60" cy="17" r="4" fill="@color" stroke="#807297" />
         }
-        else
+        else if (!usePurchasedFrame)
         {
             <circle cx="60" cy="60" r="41" stroke="@color" stroke-width="3" fill="none" />
             @for (int i = 0; i < 6; i++)
@@ -40,7 +44,7 @@
                             <path d="M9 56L13 60L9 64L5 60Z" fill="white" />
                         }
                     }
-                    @if (rank.Level % 2 == 1)
+                    @if (frameLevel % 2 == 1)
                     {
                         <path d="M67 11L86 22" stroke="@ink" stroke-width="2.5" />
                     }
@@ -50,7 +54,7 @@
         @if (Badge)
         {
             <g transform="@(Size < 65 ? "translate(-23 -23) scale(1.25)" : null)">
-                <path d="@Badges[tier]" fill="@color" stroke="@edge" stroke-width="2" />
+                <path d="@Badges[rank.Tier]" fill="@color" stroke="@edge" stroke-width="2" />
                 <text x="93" y="99" text-anchor="middle" font-size="20" font-weight="800" fill="@ink">@rank.Level</text>
             </g>
         }
@@ -59,6 +63,7 @@
 
 @code {
     [Parameter, EditorRequired] public Guid Id { get; set; }
+    [Parameter] public string? Frame { get; set; }
     [Parameter] public string? Preview { get; set; }
     [Parameter] public long Experience { get; set; }
     [Parameter] public int Size { get; set; } = 44;
@@ -74,10 +79,18 @@
         "M93 70L110 84V102L93 111L76 102V84Z",
         "M72 76L83 81L93 69L103 81L114 76L110 102L93 113L76 102Z"];
     private Rank rank;
-    private int tier => rank.Tier;
+    private bool usePurchasedFrame;
+    private int frameLevel;
+    private int tier => frameLevel / 2;
     private string color => Colors[tier];
     private string edge => tier < 3 ? "#76669a" : "#aa94ed";
     private string highlight => tier < 3 ? "#fff" : "#b79bff";
     private string ink => tier < 3 ? "#241c36" : "#fff";
-    protected override void OnParametersSet() => rank = Rank.From(Experience);
+    protected override void OnParametersSet()
+    {
+        rank = Rank.From(Experience);
+        int selected = Frame == null ? 0 : ShopCatalog.Find(Frame).Level;
+        usePurchasedFrame = Frame != null && selected == 0;
+        frameLevel = selected > 0 && selected <= rank.Level ? selected : rank.Level;
+    }
 }

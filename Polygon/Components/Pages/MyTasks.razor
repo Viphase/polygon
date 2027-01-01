@@ -5,7 +5,7 @@
 @inject ILogger<MyTasks> Logger
 
 <PageTitle>Мои задачи | Polygon</PageTitle>
-<ProfileShell Title="Мои задачи">
+<ShopShell Title="Мои задачи">
     @if (failed)
     {
         <p role="alert" class="validation-message">Не удалось загрузить задачи.</p>
@@ -28,15 +28,16 @@
             @foreach (var row in group)
             {
                 var item = row.Item;
-                <article class="task-card" @key="item.Id">
+                <article class="task-card @ShopTrim.Style(row.TaskSkin)" @key="item.Id">
                     <a href="/projects/@row.ProjectId#task-@item.Id">@row.ProjectTitle</a>
                     <h3 class="task-title mt-2">@item.Title</h3>
+                    <ShopTrim Code="@row.TaskSkin" />
                     <TaskDeadline Item="item" />
                 </article>
             }
         }
     }
-</ProfileShell>
+</ShopShell>
 
 @code {
     [PersistentState] public List<AssignedTask>? InitialTasks { get; set; }

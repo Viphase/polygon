@@ -134,7 +134,7 @@
                             <small>@e.CreatedAt.ToString("dd.MM.yyyy HH:mm") UTC</small>
                             @if (row.Project is Guid pid) { <a href="/projects/@pid">Проект</a> }
                             @if (row.Cancelled) { <b>Отменено</b> }
-                            else if (e.Kind is not (RewardKind.Freeze or RewardKind.Unfreeze or RewardKind.Reversal))
+                            else if (e.Kind is not (RewardKind.Purchase or RewardKind.Freeze or RewardKind.Unfreeze or RewardKind.Reversal))
                             {
                                 <button class="secondary" @onclick="() => Reverse(e)">Отменить операцию</button>
                             }

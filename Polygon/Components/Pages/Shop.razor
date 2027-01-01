@@ -1,0 +1,246 @@
+@page "/shop"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@using System.ComponentModel.DataAnnotations
+@inject RewardService Rewards
+@inject ILogger<Shop> Logger
+
+<PageTitle>@Title | Polygon</PageTitle>
+<ShopShell Title="" Shop="state">
+<div class="boutique">
+    <div class="bar">
+        <h1>@Title</h1>
+        @if (state != null)
+        {
+            <strong class="wallet"><img src="/images/vertex.svg" width="22" alt="Вертексы" /> @state.Balance</strong>
+        }
+        <a class="secondary" href="@(Inventory ? "/shop" : "/inventory")">@(Inventory ? "Магазин" : "Инвентарь") →</a>
+    </div>
+    <div role="status">@notice</div>
+    @if (error != null)
+    {
+        <p role="alert" class="validation-message">@error</p>
+        <button class="secondary" disabled="@busy" @onclick="Reload">Обновить</button>
+    }
+    @if (state is { } account)
+    {
+        <div class="filters">
+            @if (Inventory)
+            {
+                <button class="@(section == null ? "action" : "secondary")" aria-pressed="@(section == null)"
+                        @onclick="() => Change(null)" disabled="@busy">Все</button>
+            }
+            @foreach (var slot in new[] { ShopSlot.Frame, ShopSlot.Card })
+            {
+                <button class="@(section == slot ? "action" : "secondary")" aria-pressed="@(section == slot)"
+                        @onclick="() => Change(slot)" disabled="@busy">@Label(slot)</button>
+            }
+            <select aria-label="Редкость" @bind="rarity" @bind:after="Clear" disabled="@busy">
+                <option value="">Все редкости</option>
+                @foreach (var value in Enum.GetValues<Rarity>()) { <option>@value</option> }
+            </select>
+        </div>
+        <div class="options">
+            <input type="search" aria-label="Поиск по коллекции" placeholder="Коллекция или редкость"
+                   @bind="search" @bind:event="oninput" @bind:after="Clear" disabled="@busy" />
+            @if (!Inventory)
+            {
+                <label><input type="checkbox" @bind="affordable" @bind:after="Clear" disabled="@busy" /> Мне по карману</label>
+            }
+        </div>
+        @if (account.Frozen && !Inventory) { <p>Покупки приостановлены. Купленные предметы доступны в инвентаре.</p> }
+        @if (Visible.Any(i => i.Slot != ShopSlot.Frame))
+        {
+            <p>Один предмет можно применять в нескольких проектах владельца или капитана. Оформление увидят те, кому доступна карточка или задача.</p>
+            @if (account.Projects.Count != 0)
+            {
+                <label>Проект для примерки и применения
+                    <select @bind="projectId" @bind:after="Clear" disabled="@busy">
+                        <option value="">Выберите проект</option>
+                        @foreach (var project in account.Projects) { <option value="@project.Id">@project.Title</option> }
+                    </select>
+                </label>
+            }
+            else { <p>Пока нет доступных проектов. Применить покупку можно позже.</p> }
+        }
+        @foreach (var active in Applied.Where(i => i.Slot != ShopSlot.Frame && section != ShopSlot.Frame))
+        {
+            <div class="current">
+                <span>Сейчас, @active.Description</span>
+                <button class="secondary" disabled="@busy" @onclick="() => Equip(active.Slot, null)">Снять фон</button>
+            </div>
+        }
+        @if (!Visible.Any())
+        {
+            <p>@(Inventory ? "В этом разделе пока нет подходящих предметов." : "По этим фильтрам товаров нет.")</p>
+        }
+        @foreach (var group in Visible.GroupBy(i => Inventory ? i.Collection : "").OrderBy(g => g.Key))
+        {
+            var folded = collapsed.Contains(group.Key);
+            var groupId = "items-" + group.First().Code;
+            <section class="collection" @key="group.Key">
+            @if (Inventory)
+            {
+                <h2 class="collection-heading">
+                    <button aria-expanded="@(folded ? "false" : "true")" aria-controls="@groupId" @onclick="() => Toggle(group.Key)">
+                        @group.Key <span>@group.Count()</span>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                    </button>
+                </h2>
+            }
+            <div id="@groupId" hidden="@folded" class="products @(group.First().Slot == ShopSlot.Frame ? "frames" : "")">
+            @foreach (var item in group)
+            {
+                var purchase = account.Purchases.FirstOrDefault(x => x.Code == item.Code);
+                <article class="product panel" @key="item.Code">
+                    <div class="preview @item.Rarity">
+                        <span class="engraving">@item.Rarity</span>
+                        @if (item.Slot == ShopSlot.Frame)
+                        {
+                            <RankedAvatar Id="account.Id" Frame="@item.Code" Experience="account.Experience" Size="160" />
+                            <span class="tiny"><RankedAvatar Id="account.Id" Frame="@item.Code" Experience="account.Experience" Size="30" Badge="false" /></span>
+                        }
+                        else
+                        {
+                            <div class="example @ShopTrim.Style(item.Code) @(item.Slot == ShopSlot.Tasks ? "task-card" : "")">
+                                <ShopTrim Code="@item.Code" />
+                                @if (item.Slot == ShopSlot.Card)
+                                {
+                                    <small>Прототип</small>
+                                    <strong>@(Selected?.Title ?? "Карта тихих мест")</strong>
+                                    <span>Так будет выглядеть карточка проекта в ленте.</span>
+                                }
+                                else
+                                {
+                                    <strong>Собрать прототип датчика</strong>
+                                    <span>18 мая, В работе, Высокая важность</span>
+                                    <small>Исполнитель, Анна Л.</small>
+                                }
+                            </div>
+                        }
+                    </div>
+                    <div class="info">
+                        <h3>@item.Collection</h3>
+                        @if (item.Slot != ShopSlot.Frame)
+                        {
+                            <small>@(item.Slot == ShopSlot.Card ? "Фон проекта" : "Фон задач")</small>
+                        }
+                        @if (purchase != null || item.Level > 0)
+                        {
+                            @if (purchase != null)
+                            {
+                                <small>Куплено @purchase.Date.ToString("dd.MM.yyyy"), @Price(purchase.Cost)</small>
+                            }
+                            else
+                            {
+                                <small>Награда за уровень @item.Level, @Rank.From(Rank.MinimumXp(item.Level)).Name</small>
+                            }
+                            <button class="secondary" disabled="@(busy || IsActive(item) || (item.Slot != ShopSlot.Frame && Selected == null))"
+                                    @onclick="() => Equip(item.Slot, item.Code)">@(IsActive(item) ? "Применено" : item.Slot == ShopSlot.Frame ? "Надеть" : "Применить")</button>
+                        }
+                        else if (pending == item.Code)
+                        {
+                            <span>После покупки останется @Price(account.Balance - item.Price)</span>
+                            <button class="action buy" disabled="@busy" @onclick="() => Buy(item)">Подтвердить @Price(item.Price)</button>
+                            <button class="secondary" disabled="@busy" @onclick="Clear">Отмена</button>
+                        }
+                        else
+                        {
+                            <button class="action buy" disabled="@(busy || account.Frozen || account.Balance < item.Price)"
+                                    @onclick="() => pending = item.Code">Купить @Price(item.Price)</button>
+                            @if (account.Balance < item.Price) { <small>Не хватает @Price(item.Price - account.Balance)</small> }
+                        }
+                    </div>
+                </article>
+            }
+            </div>
+            </section>
+        }
+        @if (Inventory && account.Purchases.Count > 0)
+        {
+            <details><summary>История покупок, @account.Purchases.Count</summary>
+                @foreach (var entry in account.Purchases)
+                {
+                    var product = ShopCatalog.Find(entry.Code);
+                    <p>@entry.Date.ToString("dd.MM.yyyy HH:mm") UTC, @product.Description, −@Price(entry.Cost)</p>
+                }
+            </details>
+        }
+    }
+    else if (error == null) { <p>Загрузка…</p> }
+</div>
+</ShopShell>
+
+@code {
+    private ShopState? state;
+    [Parameter] public bool Inventory { get; set; }
+    private bool busy, affordable;
+    private string search = "";
+    private string? pending, error, notice, rarity;
+    private Guid? projectId;
+    private readonly HashSet<string> collapsed = [];
+    private ShopSlot? section;
+
+    private void Toggle(string collection)
+    {
+        if (!collapsed.Add(collection)) collapsed.Remove(collection);
+    }
+
+    private static RenderFragment Price(long amount) => @<span class="price">@amount <img src="/images/vertex.svg" alt="вертексов" width="19" height="19" /></span>;
+    private string Title => Inventory ? "Инвентарь" : "Магазин";
+    private ShopProject? Selected => state?.Projects.Find(p => p.Id == projectId);
+    private IEnumerable<ShopItem> Applied => section == ShopSlot.Frame
+        ? state?.Frame is { } frame ? [ShopCatalog.Find(frame)] : []
+        : new[] { Selected?.CardSkin, Selected?.TaskSkin }.OfType<string>().Select(ShopCatalog.Find);
+
+    private bool IsActive(ShopItem item) => item.Slot == ShopSlot.Frame
+        ? state!.Frame == item.Code || state.Frame == null && item.Level == Rank.From(state.Experience).Level
+        : Applied.Contains(item);
+
+    private IEnumerable<ShopItem> Visible => ShopCatalog.Items
+        .Concat(ShopCatalog.LevelFrames.Where(f => Inventory && f.Level <= Rank.From(state!.Experience).Level))
+        .Where(i => (section == null || (i.Slot == ShopSlot.Frame) == (section == ShopSlot.Frame)) &&
+        (string.IsNullOrEmpty(rarity) || i.Rarity.ToString() == rarity) &&
+        (Inventory || !affordable || (i.Price <= state!.Balance && !state.Purchases.Any(p => p.Code == i.Code))) &&
+        i.Description.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase) &&
+        (!Inventory || i.Level > 0 || state!.Purchases.Any(p => p.Code == i.Code)))
+        .OrderBy(i => i.Rarity);
+
+    private static string Label(ShopSlot slot) => slot == ShopSlot.Frame ? "Персонализация" : "Проекты";
+
+    protected override Task OnInitializedAsync()
+    {
+        section = Inventory ? null : ShopSlot.Frame;
+        return Reload();
+    }
+
+    private void Clear() => pending = error = notice = null;
+    private void Change(ShopSlot? slot) { Clear(); section = slot; rarity = null; search = ""; }
+    private Task Reload() => Run(null, null);
+    private Task Buy(ShopItem item) => Run(() => Rewards.BuyAsync(item.Code), "Покупка добавлена в инвентарь.");
+    private Task Equip(ShopSlot slot, string? code) => Run(() => Rewards.EquipAsync(slot, code,
+        slot == ShopSlot.Frame ? null : projectId), code == null ? "Оформление снято." : "Оформление применено.");
+
+    private async Task Run(Func<Task>? action, string? message)
+    {
+        if (busy) return;
+        busy = true;
+        Clear();
+        try
+        {
+            if (action != null)
+            {
+                try { await action(); notice = message; }
+                catch (ValidationException ex) { error = ex.Message; }
+            }
+            state = await Rewards.GetShopAsync();
+            if (Selected == null) projectId = null;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Ошибка магазина");
+            state = null;
+            error = "Не удалось обновить магазин. Проверьте инвентарь перед повторной покупкой.";
+        }
+        finally { busy = false; }
+    }
+}

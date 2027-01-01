@@ -6,6 +6,7 @@
 @inject ILogger<ProjectDetails> Logger
 
 <PageTitle>@(details?.Project.Title ?? "Проект") | Polygon</PageTitle>
+<ShopShell Title="" WithoutSidebar="@(!signedIn)">
 <div class="detail">
     <a class="back" href="/projects" data-gallery-back>← К проектам</a>
     @if (error is not null)
@@ -93,7 +94,7 @@
                     <h2>@(p.TeamName ?? (details.Members.Count > 1 ? "Команда" : "Автор"))</h2>
                     @foreach (var person in details.Members)
                     {
-                        <a href="/profiles/@person.Id"><RankedAvatar Id="person.Id" Experience="person.Experience" /> @person.Name
+                        <a href="/profiles/@person.Id"><RankedAvatar Frame="@person.Frame" Id="person.Id" Experience="person.Experience" /> @person.Name
                             @if (details.Members.Count > 1 && person.Id == p.CaptainId) { <small>Капитан</small> }
                         </a>
                     }
@@ -125,9 +126,10 @@
                             }
                             @foreach (var item in details.Tasks)
                             {
-                                <fieldset class="task-card" id="task-@item.Id" disabled="@busy" @key="item.Id">
+                                <fieldset class="task-card @ShopTrim.Style(p.TaskSkin)" id="task-@item.Id" disabled="@busy" @key="item.Id">
                                     <legend class="task-title">@item.Title</legend>
                                     <small>@(details.Members.FirstOrDefault(m => m.Id == item.AssigneeId)?.Name ?? "Без исполнителя")</small>
+                                    <ShopTrim Code="@p.TaskSkin" />
                                     <TaskDeadline Item="item" />
                                     <button type="button" class="edit-task" aria-label="Изменить задачу" title="Изменить задачу"
                                             aria-expanded="@(editingTask == item.Id ? "true" : "false")"
@@ -236,6 +238,7 @@
     }
 </div>
 
+</ShopShell>
 @code {
     [Parameter] public Guid Id { get; set; }
     [PersistentState] public ProjectDetailsDto? InitialProject { get; set; }

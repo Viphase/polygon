@@ -172,9 +172,13 @@ public sealed partial class RewardService(IDbContextFactory<AppDbContext> factor
         profile.Experience = checked(profile.Experience + entry.Experience);
         profile.Vertices = checked(profile.Vertices + entry.Vertices);
         if (profile.Experience < 0 || profile.Vertices < 0) throw new ValidationException("Недостаточно средств или опыта.");
+        if (entry.Experience < 0 && profile.AvatarFrame is { } code &&
+            ShopCatalog.Find(code).Level > Rank.From(profile.Experience).Level)
+            profile.AvatarFrame = null;
         db.RewardEntries.Add(entry);
         var activity = entry.Kind switch
         {
+            RewardKind.Purchase => ActivityKind.Purchase,
             RewardKind.Adjustment => ActivityKind.BalanceChanged,
             RewardKind.Reversal => ActivityKind.Reversal,
             RewardKind.Freeze => ActivityKind.Freeze,

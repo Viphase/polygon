@@ -48,6 +48,10 @@ def check_browser():
         run(*app, "--grant-admin", "schooladmin", cwd=root / "Polygon")
         login(admin, "schooladmin")
         login(student, "studenttest")
+        if "--shop" in sys.argv:
+            check_shop(student, admin)
+            browser.close()
+            return
         if "--rewards" in sys.argv:
             check_rewards(student, admin)
             browser.close()
@@ -64,9 +68,16 @@ def check_browser():
         student.goto("/projects")
         expect(student.locator('a[href="/admin"]')).to_have_count(0)
         student.goto("/projects/" + project)
-        student.wait_for_timeout(550)
-        student.fill("#comments textarea", "Комментарий для проверки")
-        student.click("#comments button")
+        # The prerendered textarea can be visible before the interactive circuit is ready.
+        comment = student.locator("#comments textarea")
+        submit = student.locator("#comments button")
+        for _ in range(20):
+            comment.fill("Комментарий для проверки")
+            if submit.is_enabled():
+                break
+            student.wait_for_timeout(250)
+        expect(submit).to_be_enabled()
+        submit.click()
         expect(student.get_by_text("Комментарий для проверки", exact=True)).to_be_visible()
         print("PASS registration, route authorization and feedback")
         admin.goto("/admin")
@@ -261,6 +272,108 @@ def approve_project(page, admin, title):
     expect(row).to_have_count(0)
     page.goto("/mine")
     page.locator(".work-link").filter(has_text=title).first.click()
+
+
+def check_shop(page, viewer):
+    # Synthetic fixture in the disposable cluster only.
+    uid = sql("auth", """select id from "AspNetUsers" where user_name='studenttest'""").decode()
+    sql("main", f"""update profiles set vertices=500, experience=300 where id='{uid}';
+        update projects set owner_id='{uid}', cover=null where id='{project}'""")
+
+    def click(name):
+        page.get_by_role("button", name=name, exact=True).first.click()
+
+    def screenshot(name):
+        if output := os.getenv("POLYGON_SHOP_SCREENSHOTS"):
+            page.screenshot(path=Path(output) / f"{name}.png")
+
+    page.goto("/projects")
+    page.set_default_timeout(15000)
+    page.locator('.site-nav a[href="/shop"]').click()
+    expect(page.locator(".product")).to_have_count(15, timeout=15000)
+    screenshot("store")
+    for title in ("Инвентарь", "Магазин"):
+        page.locator(".boutique .bar a").click()
+        expect(page.locator(".boutique h1")).to_have_text(title)
+    expect(page.locator(".product")).to_have_count(15)
+    page.get_by_label("Поиск по коллекции").fill("Полярис")
+    expect(page.locator(".product")).to_have_count(5)
+    page.get_by_label("Поиск по коллекции").fill("")
+    page.get_by_label("Редкость", exact=True).select_option(label="Diamond")
+    expect(page.locator(".product")).to_have_count(3)
+    page.get_by_label("Редкость", exact=True).select_option(index=0)
+    frame = page.locator(".product").filter(has_text="Хрусталь").filter(has_text="Pebble")
+    frame.get_by_role("button", name="Купить 50 вертексов").click()
+    expect(frame.locator(".preview .engraving")).to_have_text("Pebble")
+    expect(frame.locator("h3")).to_have_text("Хрусталь")
+    frame.get_by_role("button", name="Отмена").click()
+    frame.get_by_role("button", name="Купить 50 вертексов").click()
+    frame.get_by_role("button", name="Подтвердить 50 вертексов").click()
+    click("Надеть")
+    expect(page.locator(".profile-menu .shop-frame")).to_be_visible()
+    page.locator(".filters").get_by_role("button", name="Проекты", exact=True).click()
+    expect(page.locator(".product")).to_have_count(12)
+    expect(page.locator(".product .preview .engraving")).to_have_text(["Shard"] * 6 + ["Crystal"] * 6)
+    themes = ["Фарфор", "Танзанит", "Чёрный жемчуг", "Кварц", "Чароит", "Обсидиан"]
+    for design, name in enumerate(["Фарфор", "Кварц", "Танзанит", "Чароит", "Чёрный жемчуг", "Обсидиан"], 1):
+        expect(page.locator(f".product:has(.skin-{design}) h3")).to_have_text([name, name])
+    expect(page.locator(".product h3")).to_have_text([name for name in themes for _ in range(2)])
+    screenshot("products")
+    page.locator("label select").select_option(project)
+    for count in (1, 2):
+        click("Купить 70 вертексов")
+        click("Подтвердить 70 вертексов")
+        click("Применить")
+        expect(page.get_by_text("Применено", exact=True)).to_have_count(count)
+    expect(page.locator(".wallet")).to_contain_text("310")
+    page.locator(".boutique .bar a").click()
+    expect(page.locator(".product")).to_have_count(6)
+    expect(page.locator(".collection-heading")).to_have_count(3)
+    expect(page.locator(".collection-heading").filter(has_text="Оникс")).to_have_count(0)
+    screenshot("collections")
+    crystal = page.locator(".collection").filter(has_text="Хрусталь")
+    crystal.locator(".collection-heading button").click()
+    expect(crystal.locator(".product")).to_be_hidden()
+    crystal.locator(".collection-heading button").click()
+    expect(crystal.locator(".product")).to_be_visible()
+    expect(page.locator(".profile-shell aside .rank-line").first).to_contain_text("310")
+    earned = page.locator(".product").filter(has_text="Награда за уровень 1")
+    expect(earned.locator(".preview .engraving")).to_have_text("Pebble")
+    expect(earned.locator("h3")).to_have_text("Аметист")
+    earned.get_by_role("button", name="Надеть").click()
+    expect(earned.get_by_role("button", name="Применено")).to_be_visible()
+    expect(page.locator(".profile-menu .ranked text")).to_have_text("3")
+    expect(page.locator(".wallet")).to_contain_text("310")
+    expect(page.locator("summary").filter(has_text="История покупок")).to_contain_text("3")
+    page.wait_for_timeout(500)
+    expect(page.get_by_text("Вернуть рамку уровня")).to_have_count(0)
+    expect(page.locator(".profile-menu .shop-frame")).to_have_count(0)
+    page.goto("/projects/" + project)
+    page.wait_for_timeout(500)
+    expect(page.get_by_role("button", name="Подписаться", exact=True)).to_have_count(0)
+    viewer.goto("/projects/" + project)
+    viewer.get_by_role("button", name="Подписаться", exact=True).click()
+    expect(viewer.get_by_text("Отписаться", exact=True)).to_be_visible()
+    for width, mode in [(390, "dark"), (1280, "light")]:
+        page.set_viewport_size({"width": width, "height": 900})
+        page.evaluate("(theme) => localStorage.setItem('polygon-theme', theme)", mode)
+        viewer.set_viewport_size({"width": width, "height": 900})
+        viewer.evaluate("(theme) => localStorage.setItem('polygon-theme', theme)", mode)
+        viewer.goto("/following?q=Sample")
+        expect(viewer.locator(".shop-skin").first).to_be_visible()
+        for route in ("/shop", "/inventory", "/projects?q=Sample&stage=Idea", "/mine?q=Sample", "/projects/" + project):
+            page.goto(route)
+            page.wait_for_timeout(400)
+            expect(page.locator("html")).to_have_attribute("data-bs-theme", mode)
+            if route in ("/shop", "/inventory", "/projects/" + project):
+                expect(page.locator('.profile-shell nav a[href="/shop"]')).to_be_visible()
+                screenshot(route.split("/")[1] + str(width))
+            if route.startswith(("/projects", "/mine", "/following")):
+                expect(page.locator(".shop-skin").first).to_be_visible()
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            assert page.locator(".shop-frame,.shop-trim img").evaluate_all(
+                "(images) => images.every(i => i.complete && i.naturalWidth > 0)")
+    print("PASS shop browser")
 
 
 def check_rewards(student, admin):
@@ -521,6 +634,7 @@ def check_tasks(page, outsider):
     expect(page.locator("#blog article")).to_contain_text("Проверили оба маршрута")
     expect(page.locator("#blog a[href^='#feedback-']")).to_have_count(1)
     page.get_by_role("button", name="Удалить запись").click()
+    expect(page.locator("dialog[open]")).to_be_visible()
     expect(page.locator("dialog[open] [role=alert]")).to_have_count(0)
     page.keyboard.press("Escape")
     expect(page.locator("dialog[open]")).to_have_count(0)
@@ -620,7 +734,7 @@ with tempfile.TemporaryDirectory(prefix="polygon-admin-") as temp:
                 "127.0.0.1|55873|polygon_" + db + "_dev").encode()
         if "--reward-services" in sys.argv:
             result = run("dotnet", "run", "--file", "tests/RewardChecks.cs", cwd=root)
-            assert b"PASS migration" in result and b"PASS support" in result
+            assert b"PASS shop" in result and b"PASS migration" in result and b"PASS support" in result
             print("PASS reward services, permissions, support, ledger, quotas and concurrency")
             raise SystemExit(0)
         for context, previous in (("AppDbContext", "ProjectGallery"), ("AuthDbContext", "InitialAuth")):
@@ -640,7 +754,16 @@ with tempfile.TemporaryDirectory(prefix="polygon-admin-") as temp:
             else:
                 sql("auth", f"""insert into "AspNetUsers"(id,user_name,email_confirmed,phone_number_confirmed,
                 two_factor_enabled,lockout_enabled,access_failed_count) values('{profile}','Synthetic',false,false,false,true,0)""")
+            if context == "AppDbContext":
+                run(*migration, "20261223164150_ContentRevisions", cwd=root)
+                tables = ("profiles", "projects", "reward_entries", "tasks", "project_members", "point_events")
+                def snapshot():
+                    return [sql("main", f"select to_jsonb(t) - 'avatar_frame' - 'card_skin' - 'task_skin' "
+                               f"- 'item_code' from {table} t order by 1") for table in tables]
+                before = snapshot()
             run(*migration, cwd=root)
+            if context == "AppDbContext":
+                assert before == snapshot(), "Shop migration altered existing records"
         assert sql("auth", """select count(*) from "AspNetUsers" where user_name='Synthetic'
             and not is_blocked and not is_deleted""") == b"1"
         assert sql("main", f"""select count(*) from projects p join profiles u on p.owner_id=u.id
@@ -668,7 +791,7 @@ with tempfile.TemporaryDirectory(prefix="polygon-admin-") as temp:
                     time.sleep(.25)
             try:
                 check_browser()
-                if "--tasks" in sys.argv or "--rewards" in sys.argv:
+                if any(x in sys.argv for x in ("--tasks", "--rewards", "--shop")):
                     raise SystemExit(0)
                 result = run("dotnet", "run", "--file", "tests/AdminChecks.cs", cwd=root)
                 assert b"PASS service permissions" in result

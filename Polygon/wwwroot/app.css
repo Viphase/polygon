@@ -105,6 +105,23 @@ select {
     padding-right:40px;
     background:var(--paper) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='%23878397' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' d='m3 6 5 5 5-5'/%3E%3C/svg%3E") right 14px center / 16px no-repeat;
 }
+select:hover:not(:disabled), select:focus-visible { border-color:var(--accent); }
+select option { color:var(--ink); background:var(--paper); }
+@supports (appearance:base-select) {
+    select, ::picker(select) { appearance:base-select; }
+    select:not([multiple]) { background-image:none; display:flex; align-items:center; gap:12px; }
+    select::picker-icon { color:var(--accent); }
+    select:open::picker-icon { transform:rotate(180deg); }
+    ::picker(select) {
+        color:var(--ink); background:var(--paper); padding:6px; margin-block:6px;
+        border:1px solid var(--line); border-radius:16px; box-shadow:0 12px 36px #11082d30;
+        max-height:min(320px,48vh); max-width:calc(100vw - 28px); overflow:auto;
+    }
+    select option { border-radius:10px; padding:10px 14px; font-weight:600; white-space:normal; overflow-wrap:anywhere; }
+    select option:is(:hover,:focus-visible) { background:var(--subtle); }
+    select option:checked { color:var(--accent); background:color-mix(in srgb,var(--accent) 12%,var(--paper)); }
+    select option::checkmark { order:1; margin-left:auto; }
+}
 @media (forced-colors:active) { select { appearance:auto; } }
 textarea { min-height: 100px; resize: vertical; }
 .validation-message, .register-error, .settings-error { color: var(--danger); font-size: 14px; }
@@ -196,7 +213,7 @@ progress { display: block; width: 100%; margin-bottom: 6px; }
 @media (max-width: 730px) {
     .frame { width: calc(100% - 28px); }
     .detail, .editor, .account-form-card { margin-top: 24px; }
-    main { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
+    main { padding-bottom: calc(100px + env(safe-area-inset-bottom)); }
     .table { font-size: 12px; overflow-wrap: anywhere; table-layout: fixed; }
 }
 
