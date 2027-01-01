@@ -16,6 +16,9 @@ public sealed record ProjectFeedItem
     public required string Title { get; init; }
     public required string Description { get; init; }
     public required ProjectStage Stage { get; init; }
+    public string? OwnerFrame { get; init; }
+    public string? CardSkin { get; init; }
+    public string? TaskSkin { get; init; }
     public long OwnerExperience { get; init; }
     public Guid? CaptainId { get; init; }
     public bool CanConfirm { get; init; }
@@ -37,12 +40,12 @@ public sealed record ProjectFeedItem
 }
 
 public sealed record ProjectMessage(Guid AuthorId, string Author, string Body, DateTime CreatedAt, Guid Id,
-    Guid? HelpId, string? HelpTopic, long Experience, RewardKind? Mark);
+    Guid? HelpId, string? HelpTopic, long Experience, RewardKind? Mark, string? Frame = null);
 
 public sealed record BlogPost(Guid Id, Guid AuthorId, string Author, string Body, DateTime CreatedAt,
     ProjectStage Stage, string? Headline, string? Link, Guid? FeedbackId, bool IsAuthor);
 
-public sealed record PublicProfileDto(string DisplayName, bool HasAvatar, List<ProjectFeedItem> Projects, bool HasMore, long Experience, long? Vertices);
+public sealed record PublicProfileDto(string DisplayName, bool HasAvatar, List<ProjectFeedItem> Projects, bool HasMore, long Experience, long? Vertices, string? Frame = null);
 
 public sealed record ProjectDetailsDto(
     ProjectFeedItem Project, List<TeamPerson> Members, List<TaskInfo> Tasks, bool SignedIn,
@@ -80,6 +83,7 @@ public sealed class ProjectService(
                 CanConfirm = viewer != null && (p.Team == null ? p.OwnerId : p.Team.OwnerId) == viewer,
                 IsOwner = p.OwnerId == viewer,
                 OwnerExperience = p.Owner.Experience,
+                OwnerFrame = p.Owner.AvatarFrame, CardSkin = p.CardSkin, TaskSkin = p.TaskSkin,
                 OwnerName = p.Owner.DisplayName,
                 TeamName = p.Team == null ? null : p.Team.Name,
                 HelpNeeded = p.HelpNeeded,
@@ -125,7 +129,7 @@ public sealed class ProjectService(
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
         await using var db = await dbFactory.CreateDbContextAsync();
         var header = await db.Profiles.Where(p => p.Id == id)
-            .Select(p => new { p.DisplayName, p.Experience, p.Vertices, HasAvatar = p.Avatar != null }).SingleOrDefaultAsync();
+            .Select(p => new { p.DisplayName, p.Experience, p.Vertices, p.AvatarFrame, HasAvatar = p.Avatar != null }).SingleOrDefaultAsync();
         if (header is null) return null;
 
         var viewer = await account.GetUserIdAsync();
@@ -134,7 +138,7 @@ public sealed class ProjectService(
             .Take(limit + 1).ToListAsync();
         var hasMore = projects.Count > limit;
         if (hasMore) projects.RemoveAt(limit);
-        return new(header.DisplayName, header.HasAvatar, projects, hasMore, header.Experience, viewer == id ? header.Vertices : null);
+        return new(header.DisplayName, header.HasAvatar, projects, hasMore, header.Experience, viewer == id ? header.Vertices : null, header.AvatarFrame);
     }
 
     public async Task<ProjectFeedItem?> GetOwnedProjectAsync(Guid id)
@@ -152,7 +156,7 @@ public sealed class ProjectService(
         if (card is null) return null;
 
         var members = await db.ProjectMembers.Where(m => m.ProjectId == id)
-            .OrderBy(m => m.JoinedAt).Select(m => new TeamPerson(m.ProfileId, m.Profile.DisplayName, true, m.Profile.Experience)).ToListAsync();
+            .OrderBy(m => m.JoinedAt).Select(m => new TeamPerson(m.ProfileId, m.Profile.DisplayName, true, m.Profile.Experience, m.Profile.AvatarFrame)).ToListAsync();
         var query = db.Tasks.Where(t => t.ProjectId == id && !t.Project.IsHidden);
         List<TaskInfo> tasks = [];
         if (card.CanEdit)
@@ -170,7 +174,7 @@ public sealed class ProjectService(
             .OrderByDescending(f => f.CreatedAt)
             .Select(f => new ProjectMessage(f.AuthorId, f.Author.DisplayName, f.Body, f.CreatedAt, f.Id, f.HelpId, f.HelpTopic, f.Author.Experience,
                 db.RewardClaims.Where(c => c.SourceId == f.Id && RewardRules.Reviews.Contains(c.Kind))
-                    .Select(c => (RewardKind?)c.Kind).FirstOrDefault())).ToListAsync();
+                    .Select(c => (RewardKind?)c.Kind).FirstOrDefault(), f.Author.AvatarFrame)).ToListAsync();
         return new(card, members, tasks, viewer != null, updates,
             comments.Where(f => f.HelpId == null).ToList(), comments.Where(f => f.HelpId != null).ToList());
     }

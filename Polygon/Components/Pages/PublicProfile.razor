@@ -8,7 +8,7 @@
     @if (profile is not null)
     {
         <header>
-            <div class="avatar"><RankedAvatar Id="Id" Experience="profile.Experience" Size="112" /></div>
+            <div class="avatar"><RankedAvatar Frame="@profile.Frame" Id="Id" Experience="profile.Experience" Size="112" /></div>
             <h1>@profile.DisplayName</h1>
             <div class="level"><RankProgress Experience="profile.Experience" Vertices="profile.Vertices" /></div>
         </header>

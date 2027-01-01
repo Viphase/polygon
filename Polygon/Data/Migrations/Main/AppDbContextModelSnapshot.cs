@@ -273,6 +273,10 @@ namespace Polygon.Data.Migrations.Main
                         .HasColumnType("bytea")
                         .HasColumnName("avatar");
 
+                    b.Property<string>("AvatarFrame")
+                        .HasColumnType("text")
+                        .HasColumnName("avatar_frame");
+
                     b.Property<string>("DisplayName")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -347,6 +351,10 @@ namespace Polygon.Data.Migrations.Main
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("CardSkin")
+                        .HasColumnType("text")
+                        .HasColumnName("card_skin");
+
                     b.Property<DateTime?>("CompletedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("completed_at");
@@ -390,6 +398,10 @@ namespace Polygon.Data.Migrations.Main
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)")
                         .HasColumnName("stage");
+
+                    b.Property<string>("TaskSkin")
+                        .HasColumnType("text")
+                        .HasColumnName("task_skin");
 
                     b.Property<Guid?>("TeamId")
                         .HasColumnType("uuid")
@@ -863,6 +875,10 @@ namespace Polygon.Data.Migrations.Main
                         .HasColumnType("bigint")
                         .HasColumnName("experience");
 
+                    b.Property<string>("ItemCode")
+                        .HasColumnType("text")
+                        .HasColumnName("item_code");
+
                     b.Property<string>("Kind")
                         .IsRequired()
                         .HasColumnType("text")
@@ -898,6 +914,10 @@ namespace Polygon.Data.Migrations.Main
 
                     b.HasIndex("ProfileId", "CreatedAt")
                         .HasDatabaseName("ix_reward_entries_profile_id_created_at");
+
+                    b.HasIndex("ProfileId", "ItemCode")
+                        .IsUnique()
+                        .HasDatabaseName("ix_reward_entries_profile_id_item_code");
 
                     b.ToTable("reward_entries", (string)null);
                 });

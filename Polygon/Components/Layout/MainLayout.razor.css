@@ -64,6 +64,12 @@ summary img { display:block; background:var(--subtle); object-fit: cover; width:
     background: var(--paper);
     padding: 18px;
 }
+@media (min-width: 900px) and (max-width: 1340px) {
+    .site-nav { gap: 10px; }
+    .site-nav ::deep a { font-size: 13px; }
+    .header-inner { gap: 12px; }
+    .create span { display: none; }
+}
 @media (max-width: 1190px) {
     .header-inner { min-height: 68px; gap: 16px; }
     .tools { gap: 12px; }
@@ -78,11 +84,11 @@ summary img { display:block; background:var(--subtle); object-fit: cover; width:
         z-index: 5;
         background: var(--paper);
         border-top: 1px solid var(--line);
-        justify-content: space-evenly; overflow-x:auto; white-space:nowrap;
+        display:grid; grid-template-columns:repeat(4,1fr); justify-items:center; white-space:nowrap;
         padding-bottom: env(safe-area-inset-bottom);
         gap: 0;
     }
-    .site-nav ::deep a { height: 55px; font-size: clamp(11px, 3.25vw, 14px); padding: 0 3px; }
+    .site-nav ::deep a { height: 40px; font-size: clamp(11px, 3vw, 14px); padding: 0 3px; }
     .wordmark { font-size: 24px; gap: 6px; }
     .wordmark img { width: 29px; height: 33px; }
     .tools { gap: 9px; }

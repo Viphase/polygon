@@ -8,7 +8,7 @@ public enum WorkStage { InProgress, Submitted, Completed }
 public sealed record TaskInfo(Guid Id, string Title, DateTime DueAt, Guid? AssigneeId, WorkStage Stage,
     TaskPriority Priority = TaskPriority.Normal);
 
-public sealed record AssignedTask(Guid ProjectId, string ProjectTitle, TaskInfo Item);
+public sealed record AssignedTask(Guid ProjectId, string ProjectTitle, TaskInfo Item, string? TaskSkin = null);
 
 public enum DeadlineStatus { Regular, Soon, Overdue }
 
@@ -51,7 +51,7 @@ public static class TaskRules
             .Select(t => new AssignedTask(t.ProjectId, t.Project.Title,
                 new TaskInfo(t.Id, t.Title, t.DueAt, t.AssigneeId,
                     t.CompletedAt != null ? WorkStage.Completed :
-                    t.SubmittedAt != null ? WorkStage.Submitted : WorkStage.InProgress, t.Priority)));
+                    t.SubmittedAt != null ? WorkStage.Submitted : WorkStage.InProgress, t.Priority), t.Project.TaskSkin));
 
     public static DeadlineStatus GetDeadlineStatus(TaskInfo item, DateTime now)
     {

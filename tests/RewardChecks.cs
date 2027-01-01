@@ -243,6 +243,65 @@ await projects.PublishAsync(own,"Запись",ProjectStage.InProgress,null,Guid
 var ownUpdate = await db.RewardClaims.SingleAsync(c => c.ProjectId == own && c.Kind == RewardKind.Update);
 await rewards.ReviewAsync(ownUpdate.Id,true,"Свой проект");
 Check(await db.RewardEntries.AnyAsync(e => e.ClaimId == ownUpdate.Id && e.ProfileId == admin.Id),"own approval");
+Check(ShopCatalog.Items.Count == 27 && ShopCatalog.Items.Select(x => x.Code).Distinct().Count() == 27, "catalog");
+await rewards.AdjustAsync(admin.Id,Guid.NewGuid(),0,1000,"Shop tests");
+var before = await rewards.GetShopAsync();
+Check(ShopCatalog.LevelFrames.OrderBy(x => x.Level).Select(x => x.Rarity).SequenceEqual(
+    [Rarity.Pebble, Rarity.Pebble, Rarity.Pebble, Rarity.Shard, Rarity.Shard,
+     Rarity.Crystal, Rarity.Crystal, Rarity.Gem, Rarity.Gem, Rarity.Diamond]), "level rarities");
+await Denied(() => rewards.BuyAsync("level-1"));
+await Denied(() => rewards.EquipAsync(ShopSlot.Card,"level-1",teamProject));
+await Denied(() => rewards.EquipAsync(ShopSlot.Frame,"level-10"));
+await rewards.EquipAsync(ShopSlot.Frame,"level-1");
+Check((await rewards.GetShopAsync()).Frame == "level-1", "earned frame");
+await rewards.EquipAsync(ShopSlot.Frame,null);
+await Denied(() => rewards.EquipAsync(ShopSlot.Frame, "polaris5"));
+await Denied(() => rewards.BuyAsync("unknown"));
+await rewards.AdjustAsync(admin.Id,Guid.NewGuid(),0,0,"Shop tests",RewardKind.Freeze);
+await Denied(() => rewards.BuyAsync("polaris5"));
+await rewards.AdjustAsync(admin.Id,Guid.NewGuid(),0,0,"Shop tests",RewardKind.Unfreeze);
+async Task<bool> TryBuy()
+{
+    try { await rewards.BuyAsync("polaris5"); return true; }
+    catch (ValidationException) { return false; }
+}
+Check((await Task.WhenAll(TryBuy(), TryBuy())).Count(ok => ok) == 1, "single debit");
+var purchased = await rewards.GetShopAsync();
+Check(purchased.Balance == before.Balance - 600 && purchased.Experience == before.Experience &&
+      purchased.Purchases.Count == 1, "inventory and XP");
+var debit = await db.RewardEntries.SingleAsync(x => x.ItemCode == "polaris5");
+await Denied(() => rewards.AdjustAsync(admin.Id,Guid.NewGuid(),0,0,"Shop tests",RewardKind.Reversal,debit.Id));
+await rewards.EquipAsync(ShopSlot.Frame,"polaris5");
+Check((await rewards.GetShopAsync()).Frame == "polaris5", "frame");
+await rewards.EquipAsync(ShopSlot.Frame,null);
+await rewards.BuyAsync("card1");
+await rewards.BuyAsync("tasks2");
+await Denied(() => rewards.EquipAsync(ShopSlot.Card,"tasks2",teamProject));
+await Denied(() => rewards.EquipAsync(ShopSlot.Card,"card1",refused));
+await Denied(() => rewards.EquipAsync(ShopSlot.Card,"card1",id));
+foreach (var target in new[] { teamProject, own })
+    await rewards.EquipAsync(ShopSlot.Card,"card1",target);
+await rewards.EquipAsync(ShopSlot.Tasks,"tasks2",teamProject);
+var styled = (await projects.GetProjectAsync(teamProject))!.Project;
+Check(styled.CardSkin == "card1" && styled.TaskSkin == "tasks2", "project styles");
+await rewards.EquipAsync(ShopSlot.Card,null,teamProject);
+state.User = await sign.CreateUserPrincipalAsync(member);
+await rewards.EquipAsync(ShopSlot.Tasks,null,teamProject);
+Check((await projects.GetProjectAsync(teamProject))!.Project.TaskSkin == null, "owner may remove captain skin");
+state.User = await sign.CreateUserPrincipalAsync(admin);
+await rewards.EquipAsync(ShopSlot.Tasks,"tasks2",teamProject);
+state.User = await sign.CreateUserPrincipalAsync(helper);
+await Denied(() => rewards.EquipAsync(ShopSlot.Tasks,null,teamProject));
+await Denied(() => rewards.BuyAsync("crystal5"));
+Check((await rewards.GetShopAsync()).Purchases.Count == 0, "private inventory");
+Check((await projects.GetProjectAsync(teamProject))!.Project is { CardSkin: null, TaskSkin: "tasks2" }, "independent skins");
+state.User = new ClaimsPrincipal();
+await Denied(() => rewards.BuyAsync("onyx1"));
+Check(await db.ContentEvents.CountAsync(e => e.Action == "Purchase") == 3, "purchase journal");
+Check(await db.ContentEvents.AnyAsync(e => e.Action == "AppearanceChanged" && e.ProjectId == teamProject), "appearance journal");
+Console.WriteLine("PASS shop");
+state.User = await sign.CreateUserPrincipalAsync(admin);
+
 var original = (await projects.GetProjectAsync(own))!.Updates.Single();
 await projects.DeletePostAsync(own,original);
 Check(await db.RewardEntries.AnyAsync(e => e.ClaimId == ownUpdate.Id), "preserve ledger");

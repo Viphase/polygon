@@ -1,4 +1,5 @@
-<article class="panel work @(Row ? "row-work" : "")">
+<article class="panel work @ShopTrim.Style(Project.CardSkin) @(Row ? "row-work" : "")">
+    <ShopTrim Code="@Project.CardSkin" />
     <a class="work-link" href="/projects/@Project.Id">
         @if (Project.HasCover)
         {
@@ -22,7 +23,7 @@
     </a>
     <div class="byline">
         <a class="author" href="/profiles/@Project.OwnerId">
-            <RankedAvatar Id="Project.OwnerId" Size="@(Row ? 44 : 34)" Badge="Row" Experience="Project.OwnerExperience" />
+            <RankedAvatar Frame="@Project.OwnerFrame" Id="Project.OwnerId" Size="@(Row ? 44 : 34)" Badge="Row" Experience="Project.OwnerExperience" />
             <span>@Project.OwnerName</span>
         </a>
         <a class="comments" href="/projects/@Project.Id#comments" aria-label="Отзывы: @Project.FeedbackCount">

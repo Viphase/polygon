@@ -72,6 +72,7 @@ public class AppDbContext(
         {
             e.Property(r => r.Kind).HasConversion<string>();
             e.HasIndex(r => new { r.ClaimId, r.ProfileId }).IsUnique();
+            e.HasIndex(r => new { r.ProfileId, r.ItemCode }).IsUnique();
             e.HasIndex(r => r.ReversesId).IsUnique();
             e.HasIndex(r => new { r.ProfileId, r.CreatedAt });
             e.HasOne<RewardClaim>().WithMany().HasForeignKey(r => r.ClaimId);

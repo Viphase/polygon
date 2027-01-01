@@ -11,6 +11,8 @@
             <NavLink href="/mine">Мои проекты</NavLink>
             <NavLink href="/my-tasks" aria-label="Мои задачи">Задачи</NavLink>
             <NavLink href="/account/teams">Команды</NavLink>
+            <NavLink href="/shop">Магазин</NavLink>
+            <NavLink href="/inventory">Инвентарь</NavLink>
         </nav>
         <div class="tools">
             <button type="button" class="icon-btn theme-toggle" aria-label="Сменить тему" title="Сменить тему">
@@ -28,6 +30,8 @@
                         <summary aria-label="Мой аккаунт"><MenuAvatar /></summary>
                         <div class="flyout">
                             <a href="/profiles/@(context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value)">Мой профиль</a>
+                            <a href="/shop">Магазин</a>
+                            <a href="/inventory">Инвентарь</a>
                             <a href="/account/settings">Настройки</a>
                             @if (context.User.IsInRole(Polygon.Data.Auth.AuthRoleSeeder.AdministratorRole))
                             {

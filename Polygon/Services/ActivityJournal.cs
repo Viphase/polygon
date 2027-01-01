@@ -10,7 +10,7 @@ internal enum ActivityKind
     TaskAdded, PriorityChanged, AssigneeChanged, TaskStageChanged,
     HelpOpened, HelpChanged, HelpClosed, HelpResponse, CommentAdded,
     PostAdded, PostEdited, PostDeleted, Followed, Unfollowed, Supported, SupportRemoved,
-    RewardGranted, RewardRejected, BalanceChanged, Reversal, Freeze, Unfreeze
+    RewardGranted, RewardRejected, BalanceChanged, Reversal, Freeze, Unfreeze, Purchase, AppearanceChanged
 }
 
 internal static class ActivityJournal
@@ -78,6 +78,8 @@ internal static class ActivityJournal
             ActivityKind.Unfollowed => "Отписка от проекта",
             ActivityKind.Supported => "Проект поддержан",
             ActivityKind.SupportRemoved => "Поддержка снята",
+            ActivityKind.Purchase => "Покупка в магазине",
+            ActivityKind.AppearanceChanged => "Изменено оформление",
             ActivityKind.RewardGranted => "Начислена награда",
             ActivityKind.RewardRejected => "Заявка на награду отклонена",
             ActivityKind.BalanceChanged => "Изменён баланс",

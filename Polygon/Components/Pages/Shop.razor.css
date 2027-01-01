@@ -1,0 +1,64 @@
+.boutique { min-width:0; }
+.bar,.filters,.current,.wallet { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+.bar h1 { margin:0 auto 0 0; }
+.wallet { background:var(--subtle); padding:10px 18px; border-radius:24px; gap:8px; }
+.filters,.current,details { margin:24px 0; }
+.filters select { margin-left:auto; width:auto; }
+.options { display:flex; flex-wrap:wrap; align-items:center; gap:14px; margin-bottom:20px; }
+.options input[type=search] { width:min(340px,100%); }
+.options label { display:flex; width:auto; margin:0; align-items:center; }
+select { background:var(--paper); color:var(--ink); border:1px solid var(--line); border-radius:12px; padding:10px; max-width:100%; }
+label { display:grid; gap:6px; width:min(450px,100%); margin-bottom:20px; }
+.products { display:grid; gap:18px; grid-template-columns:repeat(auto-fill,minmax(min(330px,100%),1fr)); align-items:start; }
+.products.frames { grid-template-columns:repeat(auto-fill,minmax(min(225px,100%),1fr)); }
+.product { padding:0; border-radius:22px; overflow:hidden; border:1px solid var(--line); }
+.collection { margin:22px 0; }
+.collection-heading { margin:0 0 14px; }
+.collection-heading button { width:100%; display:flex; align-items:center; gap:12px; padding:12px 6px; border-bottom:1px solid var(--line); font-weight:800; }
+.collection-heading button:hover { color:var(--accent); }
+.collection-heading span { border-radius:20px; background:var(--subtle); font:700 13px Manrope,sans-serif; padding:4px 10px; color:var(--muted); }
+.collection-heading svg { margin-left:auto; }
+.collection-heading [aria-expanded=false] svg { transform:rotate(-90deg); }
+.products[hidden] { display:none; }
+.preview.Pebble { --base:#acadb9; --shine:white; --glow:#ececf4; --print:#252633; }
+.preview.Shard { --base:#7c6ea8; --shine:#e7e1ff; --glow:#c2afff; --print:#28223e; }
+.preview.Crystal { --base:#482698; --shine:#a482ef; --glow:#7144f6; }
+.preview.Gem { --base:#220b52; --shine:#8732ff; --glow:#4b18af; }
+.preview.Diamond { --base:#040408; --shine:#593694; --glow:#252431; }
+.preview {
+    position:relative; isolation:isolate; display:grid; place-items:center;
+    padding:20px 18px 42px; color:var(--print,white); min-height:222px;
+    background:radial-gradient(ellipse,var(--glow),transparent 46%),
+               linear-gradient(125deg,var(--base) 12%,var(--shine) 50%,var(--base) 88%);
+}
+.preview::before {
+    content:""; position:absolute; inset:0; z-index:-1;
+    background:repeating-radial-gradient(ellipse,transparent 0 5px,currentColor 5.5px 6px,transparent 6.5px 11px);
+    opacity:.22; mask-image:linear-gradient(135deg,black,transparent 46%,black);
+}
+.engraving {
+    position:absolute; bottom:10px; left:0; right:0; text-align:center; text-transform:uppercase;
+    letter-spacing:.19em; font-size:14px; font-weight:800; text-shadow:0 1px 4px #0002;
+}
+.preview ::deep .ranked { filter:drop-shadow(0 6px 7px #10092855); }
+.tiny { position:absolute; right:12px; bottom:36px; }
+.info { display:grid; padding:16px; gap:9px; text-align:center; }
+.info h3 { font-size:22px; font-weight:800; margin:0; }
+.price { display:inline-flex; align-items:center; gap:5px; vertical-align:middle; font-variant-numeric:tabular-nums; }
+.buy { gap:12px; background:linear-gradient(110deg,#5731c4,#7447e4); font-size:15px; padding:8px; }
+.buy .price { border-radius:20px; padding:3px 9px; background:#f5f1ff; color:#402187; }
+.buy:disabled { opacity:.72; }
+.info button { justify-content:center; }
+small { color:var(--muted); font-size:13px; font-weight:650; }
+.example { width:100%; min-width:0; padding:28px; display:grid; gap:8px; font-size:14px; margin:0; overflow-wrap:anywhere; box-shadow:0 8px 20px #15092f30; }
+.example strong { font-size:18px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.example small,[role=status] { color:var(--accent); }
+[role=status]:not(:empty) { margin-top:14px; }
+summary { padding:15px 0; font-weight:800; }
+@media(max-width:720px) {
+    .filters select { margin-left:0; }
+    .filters { gap:8px; }
+    .filters button { font-size:13px; padding:10px; }
+    .bar { gap:8px; }
+    .bar h1 { width:100%; }
+}

@@ -51,7 +51,7 @@ public sealed partial class RewardService
         {
             case RewardKind.Reversal:
                 var original = await db.RewardEntries.SingleOrDefaultAsync(e => e.Id == reverse && e.ProfileId == id);
-                if (original == null || original.Kind is RewardKind.Reversal or RewardKind.Freeze or RewardKind.Unfreeze ||
+                if (original == null || original.Kind is RewardKind.Purchase or RewardKind.Reversal or RewardKind.Freeze or RewardKind.Unfreeze ||
                     await db.RewardEntries.AnyAsync(e => e.ReversesId == reverse))
                     throw new ValidationException("Операцию нельзя отменить.");
                 entry.ReversesId = original.Id;

@@ -19,6 +19,7 @@ public enum ProjectStage
 public class Profile
 {
     public long Experience { get; set; }
+    public string? AvatarFrame { get; set; }
     public long Vertices { get; set; }
     public bool SpendingFrozen { get; set; }
     public DateTime RegisteredAt { get; set; } = DateTime.UtcNow;
@@ -41,6 +42,8 @@ public class Profile
 // 2. Ученический проект.
 public class Project
 {
+    public string? CardSkin { get; set; }
+    public string? TaskSkin { get; set; }
     public Guid Id { get; set; } = Guid.NewGuid();
 
     public Guid? TeamId { get; set; }
